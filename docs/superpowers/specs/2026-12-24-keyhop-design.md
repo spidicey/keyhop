@@ -5,7 +5,7 @@
 **Goals**
 - Menu bar app. Ctrl+Enter in any app puts short letter labels over clickable things.
 - Typing a label left-clicks it. Other keys switch to right-click or double-click. Esc cancels.
-- Default detection reads the screen image (text and shapes) with Apple's Vision framework. `[` switches to accessibility data, `;` to an even grid.
+- Default detection reads the screen image (text and shapes). Planned with Apple's Vision framework; changed to our own contrast detector, which measured faster and found more. `[` switches to accessibility data, `;` to an even grid.
 - Tab switches between the current window and the full screen.
 - Everything runs locally, with no network access.
 
