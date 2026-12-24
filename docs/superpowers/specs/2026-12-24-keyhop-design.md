@@ -1,0 +1,21 @@
+# Keyhop design (approved in chat, 2026-12-24)
+
+**Why:** click anything on a Mac without touching the mouse. Neverclick does this on Windows, but is closed source, so this is a new app that uses none of its code, name or artwork.
+
+**Goals**
+- Menu bar app. Ctrl+Enter in any app puts short letter labels over clickable things.
+- Typing a label left-clicks it. Other keys switch to right-click or double-click. Esc cancels.
+- Default detection reads the screen image (text and shapes) with Apple's Vision framework. `[` switches to accessibility data, `;` to an even grid.
+- Tab switches between the current window and the full screen.
+- Everything runs locally, with no network access.
+
+**Not in the first version:** drag, text selection, multi-select, scrolling, window switching, settings window.
+
+**Constraints:** needs Accessibility and Screen Recording permission. Measure detection speed early.
+
+**Approaches**
+1. Native Swift app (picked): direct access to capture, Vision, accessibility and hotkeys; no dependencies.
+2. Electron or Python: still needs native code for all of the above, and is heavier.
+3. Accessibility data only: simpler, but misses items in apps with poor accessibility support.
+
+**Left to the builder:** label letters, mode keys, detection tuning, visuals.
