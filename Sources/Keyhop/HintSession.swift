@@ -124,14 +124,10 @@ final class HintSession {
         case .vision:
             guard canReadScreen() else { return }
             if view.bar != nil { showStatus() } // at first, wait for the labels to know where the bar fits
-            let windows = openWindows().map { $0.frame.offsetBy(dx: -area.minX, dy: -area.minY) }
+            let windows = openWindows().map(\.frame)
             Task.detached(priority: .userInitiated) {
                 let result: Result<(words: [CGRect], phrases: [CGRect]), Error>
-                do {
-                    let image = try await capture(area, on: target.display)
-                    let found = detectBoxes(in: image, size: area.size, windows: windows).map { $0.offsetBy(dx: area.minX, dy: area.minY) }
-                    result = .success((mergeBoxes(joinPunctuation(found)), mergeBoxes(groupWords(found))))
-                } catch { result = .failure(error) }
+                do { result = .success(try await Self.find(in: area, on: target.display, windows: windows)) } catch { result = .failure(error) }
                 await MainActor.run {
                     guard current == self.scan else { return }
                     switch result {
@@ -141,6 +137,13 @@ final class HintSession {
                 }
             }
         }
+    }
+
+    private static func find(in area: CGRect, on display: CGDirectDisplayID, windows: [CGRect]) async throws -> (words: [CGRect], phrases: [CGRect]) {
+        let image = try await capture(area, on: display)
+        let found = detectBoxes(in: image, size: area.size, windows: windows.map { $0.offsetBy(dx: -area.minX, dy: -area.minY) })
+            .map { $0.offsetBy(dx: area.minX, dy: area.minY) }
+        return (mergeBoxes(joinPunctuation(found)), mergeBoxes(groupWords(found)))
     }
 
     private func canReadScreen() -> Bool {
@@ -229,10 +232,10 @@ final class HintSession {
     /// After the pointer moved to a label.
     private func showLanded() {
         view.bar = OverlayView.Bar(tools: Self.landedActions.map { ($0.0, $0.1, false) }, status: Self.landedStatus,
-                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ⌘C copy  ·  ⌘V paste")
+                                   tips: "+ −  zoom     Any other key closes Keyhop", short: "↩ click  ·  ⌘C copy  ·  ⌘V paste  ·  + − zoom")
     }
 
-    private static let tips = "↩  click at pointer, ↩↩ double     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
+    private static let tips = "↩  click at pointer, ↩↩ double     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     + −  zoom     Tab  screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
     private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
@@ -252,7 +255,8 @@ final class HintSession {
     After Move pointer:  ⌥← ⌥→  word by word     ↩ or 1–4, 8  click there     5  drag from there
     Select text:  6 and the first word, or ⇧← ⇧→ ⇧↑ ⇧↓ after Move pointer;  then arrows or a label for the last word
     ⌘C  copy     ⌘X  cut     ⌘V  paste there     ⇧⌘V  replace with the clipboard     ⌫  delete
-    Space  scroll down     ⇧Space  scroll up     9  choose a panel, then scroll with H J K L and zoom with + −
+    Space  scroll down     ⇧Space  scroll up     9  choose a panel, then scroll with H J K L
+    + −  zoom where the pointer is, with labels up, after Move pointer or in a panel
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
     '  words or chunks     `  show crowded labels one part at a time
@@ -309,8 +313,12 @@ final class HintSession {
             return false
         }
         let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
-        if landed != nil { return fineTune(key, shift: shift, control: control) }
         let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
+        if stretch == nil, !control, panels.isEmpty || panel != nil, let step = Self.zoomStep(letter) {
+            zoom(key, by: step)
+            return true
+        }
+        if landed != nil { return fineTune(key, shift: shift, control: control) }
         if !panels.isEmpty { return panelKey(key, letter: control ? "" : letter, shift: shift) }
         if stretch != nil { return stretchKey(key, letter: letter, control: control) }
 
@@ -695,8 +703,6 @@ final class HintSession {
         case _ where panel != nil && (key == kVK_UpArrow || letter == "k"): glide(key, by: 7)
         case _ where panel != nil && (key == kVK_LeftArrow || letter == "h"): glide(key, by: 7, sideways: true)
         case _ where panel != nil && (key == kVK_RightArrow || letter == "l"): glide(key, by: -7, sideways: true)
-        case _ where panel != nil && (letter == "+" || letter == "="): zoom(key, by: 0.015)
-        case _ where panel != nil && (letter == "-" || letter == "_"): zoom(key, by: -0.015)
         case _ where Self.arrows.contains(key): break
         case kVK_Delete where panel == nil: if !view.typed.isEmpty { view.typed.removeLast() }
         default:
@@ -712,36 +718,20 @@ final class HintSession {
     private func page(up: Bool) {
         guard let panel, !scrolling else { return }
         let area = panels[panel]
-        move { Mouse.scroll(area.height * (up ? 0.85 : -0.85), in: area) }
+        move(done: { self.checkMoved(stuck: Self.stuck) }) { Mouse.scroll(area.height * (up ? 0.85 : -0.85), in: area) }
     }
 
     /// A short, even glide that goes on for as long as the key is down.
     private func glide(_ key: Int, by step: Int, sideways: Bool = false) {
         guard let panel, !scrolling else { return }
         let area = panels[panel]
-        move(whileHeld: key) { Mouse.scroll(steps: Array(repeating: step, count: 12), sideways: sideways, in: area) }
+        move(whileHeld: key, done: { self.checkMoved(stuck: Self.stuck) }) { Mouse.scroll(steps: Array(repeating: step, count: 12), sideways: sideways, in: area) }
     }
 
-    /// Pinches for as long as the key is down.
-    private func zoom(_ key: Int, by step: Double) {
-        guard let panel, !scrolling else { return }
-        let point = CGPoint(x: panels[panel].midX, y: panels[panel].midY)
-        Mouse.queue.async {
-            Mouse.use(.move, at: point)
-            usleep(20_000)
-            Mouse.pinch(.began)
-        }
-        move(whileHeld: key, stuck: "Nothing changed: it cannot zoom further, or not at all", end: { Mouse.pinch(.ended) }) {
-            for _ in 0..<12 {
-                Mouse.pinch(.changed, by: step)
-                usleep(8_000)
-            }
-        }
-    }
+    private static let stuck = "Nothing moved: this is the end, or it does not scroll"
 
-    /// Repeats `glide` until the key is up. `end` always runs, even if Keyhop was closed meanwhile.
-    private func move(whileHeld key: Int? = nil, stuck: String = "Nothing moved: this is the end, or it does not scroll",
-                      end: @escaping () -> Void = {}, _ glide: @escaping () -> Void) {
+    /// Repeats `glide` until the key is up. `end` always runs, `done` only if nothing else happened meanwhile.
+    private func move(whileHeld key: Int? = nil, end: @escaping () -> Void = {}, done: @escaping () -> Void, _ glide: @escaping () -> Void) {
         scan += 1
         let current = scan
         scrolling = true
@@ -752,7 +742,7 @@ final class HintSession {
                     if current == self.scan, let key, CGEventSource.keyState(.hidSystemState, key: CGKeyCode(key)) { return next() }
                     Mouse.queue.async(execute: end)
                     self.scrolling = false
-                    if current == self.scan { self.checkMoved(stuck: stuck) }
+                    if current == self.scan { done() }
                 }
             }
         }
@@ -772,6 +762,74 @@ final class HintSession {
                 guard current == self.scan, self.panel == panel else { return }
                 self.panelImage = image
                 self.showScrolling(stuck ? message : nil)
+            }
+        }
+    }
+
+    // MARK: Zooming
+
+    private static func zoomStep(_ letter: String) -> Double? {
+        switch letter {
+        case "+", "=": 0.015
+        case "-", "_": -0.015
+        default: nil
+        }
+    }
+
+    /// Pinches where the pointer is, for as long as the key is down. Works with labels up, after moving to one, and in a panel.
+    private func zoom(_ key: Int, by step: Double) {
+        guard !scrolling, let pointer = CGEvent(source: nil)?.location else { return }
+        let area = panel.map { panels[$0] } ?? area
+        let point = area.contains(pointer) ? pointer : CGPoint(x: area.midX, y: area.midY)
+        let done: () -> Void
+        if panel != nil {
+            done = { self.checkMoved(stuck: "Nothing changed: it cannot zoom further, or not at all") }
+        } else if landed != nil {
+            // Everything but the spot under the pointer is about to be somewhere else.
+            land(on: CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20))
+            done = findLanded
+        } else {
+            view.picks = []
+            view.hints = []
+            done = {
+                let current = self.scan
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime) { if current == self.scan { self.refresh() } }
+            }
+        }
+        Mouse.queue.async {
+            Mouse.use(.move, at: point)
+            usleep(20_000)
+            Mouse.pinch(.began)
+        }
+        move(whileHeld: key, end: { Mouse.pinch(.ended) }, done: done) {
+            for _ in 0..<12 {
+                Mouse.pinch(.changed, by: step)
+                usleep(8_000)
+            }
+        }
+    }
+
+    /// Apps finish a zoom with a short animation.
+    private static let settleTime = 0.35
+
+    private func land(on box: CGRect) {
+        landed = box
+        view.picks = [box]
+        view.fraction = OverlayView.centre
+    }
+
+    /// Finds the item under the pointer again after a zoom, so copying and aiming use its new place.
+    private func findLanded() {
+        guard let display = target?.display, CGPreflightScreenCaptureAccess() else { return }
+        let area = area, windows = openWindows().map(\.frame), current = scan
+        Task.detached(priority: .userInitiated) {
+            try? await Task.sleep(for: .seconds(Self.settleTime))
+            guard let found = try? await Self.find(in: area, on: display, windows: windows) else { return }
+            await MainActor.run {
+                guard current == self.scan, self.landed != nil, let pointer = CGEvent(source: nil)?.location else { return }
+                self.words = found.words
+                self.phrases = found.phrases
+                if let item = item(at: pointer, in: self.usesWords ? found.words : found.phrases) { self.land(on: item) }
             }
         }
     }

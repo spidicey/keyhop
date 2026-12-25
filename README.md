@@ -54,15 +54,19 @@ When labels cover each other or your text, press <kbd>`</kbd> to see them one pa
 
 Press <kbd>6</kbd> and type the label of the first word. Then stretch the highlight with <kbd>Shift</kbd> and the arrow keys, or type the label of the last word. When it covers what you want, press <kbd>Cmd</kbd> + <kbd>C</kbd> to copy it. Nothing in the app changes until then.
 
-### Choose a panel, then scroll and zoom
+### Choose a panel and keep scrolling
 
-Press <kbd>9</kbd> and every panel gets one big letter. Type it, then scroll with the arrow keys, or <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as in vi, for as long as you like. <kbd>+</kbd> and <kbd>-</kbd> zoom like a trackpad pinch. Hold a key to keep going, press <kbd>Tab</kbd> for the next panel, or <kbd>Enter</kbd> to get the labels back.
+Press <kbd>9</kbd> and every panel gets one big letter. Type it, then scroll with the arrow keys, or <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as in vi, for as long as you like. Hold a key to keep going, press <kbd>Tab</kbd> for the next panel, or <kbd>Enter</kbd> to get the labels back.
 
 ### Aim exactly
 
 After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Option</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
 
 Or act on the text right there: copy, cut, paste, replace, delete or select it.
+
+### Zoom where the pointer is
+
+Press <kbd>+</kbd> or <kbd>-</kbd> to zoom like a trackpad pinch, and hold it to keep going. It works right after the pointer lands on a label, while the labels are up, and while scrolling a panel. The app has to support pinching.
 
 ### Make it yours
 
@@ -91,6 +95,7 @@ Press a number, then type a label.
 
 | Key | Does |
 |---|---|
+| <kbd>+</kbd> <kbd>-</kbd> | Zoom in, out; hold to keep going |
 | <kbd>Enter</kbd> | Click where the pointer is |
 | <kbd>Enter</kbd> <kbd>Enter</kbd> | Double-click there |
 | <kbd>←</kbd> <kbd>→</kbd> | Start or end of the item |
@@ -130,7 +135,6 @@ This works for text you can see. The highlight is Keyhop's best guess, so in tab
 | Key | Does |
 |---|---|
 | <kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd>, or <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> | A little; hold to keep going |
-| <kbd>+</kbd> <kbd>-</kbd> | Zoom in, out, in apps that support pinching; hold to keep going |
 | <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Most of a page down, up |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd> + <kbd>Tab</kbd> | Next, previous panel |
 | <kbd>9</kbd> | Choose another panel |

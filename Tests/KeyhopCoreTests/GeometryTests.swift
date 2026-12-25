@@ -112,4 +112,14 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(highlight(from: text[2], to: text[2], in: all), [text[2]])
         XCTAssertEqual(highlight(from: sidebar[0], to: text[8], in: all), [sidebar[0], text[8]], "different columns")
     }
+
+    func testItemAtAPointIsTheSmallestAroundItOrElseTheNearest() {
+        let button = CGRect(x: 0, y: 0, width: 100, height: 40), word = CGRect(x: 30, y: 10, width: 40, height: 20)
+        let left = CGRect(x: 200, y: 0, width: 20, height: 30), right = CGRect(x: 226, y: 0, width: 20, height: 30)
+        let boxes = [button, word, left, right]
+        XCTAssertEqual(item(at: CGPoint(x: 50, y: 20), in: boxes), word)
+        XCTAssertEqual(item(at: CGPoint(x: 5, y: 20), in: boxes), button)
+        XCTAssertEqual(item(at: CGPoint(x: 224, y: 15), in: boxes), right) // in the gap between two big letters
+        XCTAssertNil(item(at: CGPoint(x: 150, y: 20), in: boxes))
+    }
 }

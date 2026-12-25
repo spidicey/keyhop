@@ -227,3 +227,12 @@ public func textWords(_ boxes: [CGRect]) -> [CGRect] {
 private extension CGRect {
     var area: CGFloat { width * height }
 }
+
+/// The smallest box around `point`, or the nearest one if it is just beside it.
+public func item(at point: CGPoint, in boxes: [CGRect]) -> CGRect? {
+    if let around = boxes.filter({ $0.contains(point) }).min(by: { $0.width * $0.height < $1.width * $1.height }) { return around }
+    func distance(_ box: CGRect) -> CGFloat {
+        hypot(max(box.minX - point.x, point.x - box.maxX, 0), max(box.minY - point.y, point.y - box.maxY, 0))
+    }
+    return boxes.filter { distance($0) <= 12 }.min { distance($0) < distance($1) }
+}
