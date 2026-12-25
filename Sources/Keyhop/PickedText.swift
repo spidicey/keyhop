@@ -57,6 +57,34 @@ enum PickedText {
         }
     }
 
+    enum Edit { case select, replace, delete }
+
+    /// Selects one item's text, then leaves it selected, pastes over it or deletes it. Use from `Mouse.queue`.
+    /// Returns a message if it could not.
+    static func change(_ box: CGRect, _ edit: Edit) -> String? {
+        let place = place(at: CGPoint(x: box.midX, y: box.midY))
+        guard place != .control else { return "This isn't text that can be selected" }
+        let ends = textSelection(from: box, to: box)
+        Mouse.selectText(from: ends.start, to: ends.end)
+        usleep(50_000)
+        if edit == .select { return nil }
+        // Without a selection these would hit the wrong text, so be sure there is one.
+        guard place == .text || selectedText() != nil else {
+            return "Nothing was changed: this app doesn't show Keyhop what is selected"
+        }
+        edit == .replace ? Mouse.pressCommand(kVK_ANSI_V) : Mouse.press(kVK_Delete)
+        return nil
+    }
+
+    /// Clicks at `point` and pastes there. Use from `Mouse.queue`. Returns a message if it could not.
+    static func paste(at point: CGPoint) -> String? {
+        guard place(at: point) != .control else { return "There is nowhere to paste here" }
+        Mouse.use(.left, at: point)
+        usleep(100_000)
+        Mouse.pressCommand(kVK_ANSI_V)
+        return nil
+    }
+
     /// Selects each item in the app and presses ⌘C or ⌘X, for the app's exact text.
     private static func select(_ boxes: [CGRect], cut: Bool) -> [Int: String] {
         var texts: [Int: String] = [:]
