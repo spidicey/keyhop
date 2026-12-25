@@ -54,6 +54,8 @@ When labels cover each other or your text, press <kbd>`</kbd> to see them one pa
 
 After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Shift</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
 
+Or act on the text right there: copy, cut, paste, replace, delete or select it.
+
 ### Make it yours
 
 Open **Settings…** from the menu bar icon to change the shortcut, the starting tool, the label size and letters, and whether Keyhop starts when you log in. In this picture the shortcut has been changed to <kbd>Cmd</kbd> + <kbd>Enter</kbd>.
@@ -87,7 +89,18 @@ Press a number, then type a label.
 | <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label |
 | <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> | Part-way across; <kbd>Shift</kbd> + <kbd>0</kbd> is the centre |
 
-After the pointer has moved to a label, any key that isn't listed here or a tool number closes Keyhop and goes to the app.
+After the pointer has moved to a label, you can also act on what it landed on:
+
+| Key | Does |
+|---|---|
+| <kbd>Cmd</kbd> + <kbd>C</kbd>, <kbd>Cmd</kbd> + <kbd>X</kbd> | Copy or cut its text |
+| <kbd>Cmd</kbd> + <kbd>V</kbd> | Click there and paste |
+| <kbd>Shift</kbd> + <kbd>Cmd</kbd> + <kbd>V</kbd> | Replace its text with the clipboard |
+| <kbd>Backspace</kbd> | Delete its text |
+| <kbd>6</kbd> | Select its text |
+| <kbd>5</kbd> | Start a drag there; then type the end label |
+
+Any other key closes Keyhop and goes to the app.
 
 ### Several items
 

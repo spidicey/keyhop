@@ -215,15 +215,17 @@ final class HintSession {
 
     /// After the pointer moved to a label.
     private func showLanded() {
-        view.bar = OverlayView.Bar(tools: Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) }, status: Self.landedStatus,
-                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ↩↩ double-click")
+        view.bar = OverlayView.Bar(tools: Self.landedActions.map { ($0.0, $0.1, false) }, status: Self.landedStatus,
+                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ⌘C copy  ·  ⌘V paste")
     }
 
     private static let tips = "↩  click at pointer, ↩↩ double     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
     private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
-    private static let landedStatus = "↩  click     ↩↩  double-click     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
+    private static let landedActions = [("↩", "Click"), ("↩↩", "Double-click"), ("2", "Right click"), ("⌘C", "Copy"), ("⌘X", "Cut"),
+                                        ("⌘V", "Paste here"), ("⇧⌘V", "Replace"), ("⌫", "Delete"), ("6", "Select"), ("5", "Drag from here")]
+    private static let landedStatus = "Aim:  ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
 
     private static let help = """
 
@@ -232,7 +234,8 @@ final class HintSession {
     ⌃S  keep labels up after a click
     ↩  click where the pointer is     ↩↩  double-click there
     ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
-    After Move pointer:  ⇧← ⇧→  word by word     ↩ or 1–4, 8  click there
+    After Move pointer:  ⇧← ⇧→  word by word     ↩ or 1–4, 8  click there     5  drag from there     6  select it
+    ⌘C  copy     ⌘X  cut     ⌘V  paste there     ⇧⌘V  replace with the clipboard     ⌫  delete
     Space  scroll down     ⇧Space  scroll up
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
@@ -268,6 +271,15 @@ final class HintSession {
            let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased(), letter == "c" || letter == "x" {
             takeText(cut: letter == "x")
             return true
+        }
+        if landed != nil, event.flags.contains(.maskCommand), event.flags.intersection([.maskAlternate, .maskControl]).isEmpty,
+           let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() {
+            switch letter {
+            case "c": takeText(cut: false); return true
+            case "x": takeText(cut: true); return true
+            case "v": event.flags.contains(.maskShift) ? change(.replace) : pasteAtPointer(); return true
+            default: break
+            }
         }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
             stop()
@@ -344,6 +356,7 @@ final class HintSession {
         switch key {
         case kVK_Escape: stop()
         case kVK_Return, kVK_ANSI_KeypadEnter: clickAtPointer(.left)
+        case kVK_Delete: change(.delete)
         case kVK_LeftArrow, kVK_RightArrow:
             let forward = key == kVK_RightArrow
             if shift {
@@ -361,10 +374,12 @@ final class HintSession {
                 view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
                 movePointer()
             } else if let digit, !control, let picked = Tool(rawValue: digit) {
-                if picked.needsTwo || picked == .move {
+                if picked == .selectText {
+                    change(.select)
+                } else if picked == .drag || picked == .move {
                     tool = picked
                     landed = nil
-                    view.picks = []
+                    if picked == .move { view.picks = [] } // a drag starts from here
                     view.fraction = OverlayView.centre
                     label()
                     showStatus()
@@ -398,6 +413,23 @@ final class HintSession {
             guard let point = CGEvent(source: nil)?.location else { return }
             Mouse.use(tool, at: point)
             DispatchQueue.main.async { Ring.show(at: point) }
+        }
+    }
+
+    /// Acts on the text of the item the pointer landed on.
+    private func change(_ edit: PickedText.Edit) {
+        let box = view.picks[0]
+        stop()
+        Mouse.queue.async {
+            if let problem = PickedText.change(box, edit) { DispatchQueue.main.async { Toast.show(problem) } }
+        }
+    }
+
+    private func pasteAtPointer() {
+        stop()
+        Mouse.queue.async {
+            guard let point = CGEvent(source: nil)?.location else { return }
+            if let problem = PickedText.paste(at: point) { DispatchQueue.main.async { Toast.show(problem) } }
         }
     }
 

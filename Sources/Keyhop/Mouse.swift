@@ -70,11 +70,13 @@ enum Mouse {
         drag(from: start, to: end, settle: 40_000)
     }
 
-    // shortcut: assumes C and X sit where QWERTY has them, look the key up in the layout if someone uses Dvorak etc.
-    static func pressCommand(_ key: Int) {
+    // shortcut: assumes C, X and V sit where QWERTY has them, look the key up in the layout if someone uses Dvorak etc.
+    static func pressCommand(_ key: Int) { press(key, flags: .maskCommand) }
+
+    static func press(_ key: Int, flags: CGEventFlags = []) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: CGKeyCode(key), keyDown: down)
-            event?.flags = .maskCommand
+            event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }
     }
