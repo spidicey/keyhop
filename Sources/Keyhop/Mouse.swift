@@ -101,16 +101,31 @@ enum Mouse {
         scroll(steps: scrollSteps(total: Int(pixels), count: 40), in: area)
     }
 
-    static func scroll(steps: [Int], in area: CGRect) {
+    static func scroll(steps: [Int], sideways: Bool = false, in area: CGRect) {
         if let pointer = CGEvent(source: nil)?.location, !area.contains(pointer) {
             post(.mouseMoved, CGPoint(x: area.midX, y: area.midY))
             usleep(20_000)
         }
         for step in steps {
-            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(step), wheel2: 0, wheel3: 0)
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                                wheel1: sideways ? 0 : Int32(step), wheel2: sideways ? Int32(step) : 0, wheel3: 0)
             event?.flags = []
             event?.post(tap: .cghidEventTap)
             usleep(8_000) // about one frame at 120 Hz
         }
+    }
+
+    enum PinchPhase: Int64 { case began = 1, changed = 2, ended = 4 }
+
+    /// One moment of a trackpad pinch at the pointer. A pinch is one `began`, any number of `changed` and one `ended`.
+    // shortcut: macOS has no public way to send a pinch, so these are undocumented field numbers; check them if zooming stops after an update.
+    static func pinch(_ phase: PinchPhase, by amount: Double = 0) {
+        let event = CGEvent(source: nil)
+        for (field, value) in [(55, 29), (110, 8), (132, phase.rawValue)] as [(UInt32, Int64)] { // a gesture, of the zoom kind
+            CGEventField(rawValue: field).map { event?.setIntegerValueField($0, value: value) }
+        }
+        CGEventField(rawValue: 113).map { event?.setDoubleValueField($0, value: amount) }
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
     }
 }

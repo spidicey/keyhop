@@ -54,9 +54,9 @@ When labels cover each other or your text, press <kbd>`</kbd> to see them one pa
 
 Press <kbd>6</kbd> and type the label of the first word. Then stretch the highlight with <kbd>Shift</kbd> and the arrow keys, or type the label of the last word. When it covers what you want, press <kbd>Cmd</kbd> + <kbd>C</kbd> to copy it. Nothing in the app changes until then.
 
-### Choose a panel and keep scrolling
+### Choose a panel, then scroll and zoom
 
-Press <kbd>9</kbd> and every panel gets one big letter. Type it, then scroll with <kbd>↓</kbd> <kbd>↑</kbd> for as long as you like. Hold a key to keep going, press <kbd>Tab</kbd> for the next panel, or <kbd>Enter</kbd> to get the labels back.
+Press <kbd>9</kbd> and every panel gets one big letter. Type it, then scroll with the arrow keys, or <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as in vi, for as long as you like. <kbd>+</kbd> and <kbd>-</kbd> zoom like a trackpad pinch. Hold a key to keep going, press <kbd>Tab</kbd> for the next panel, or <kbd>Enter</kbd> to get the labels back.
 
 ### Aim exactly
 
@@ -129,7 +129,8 @@ This works for text you can see. The highlight is Keyhop's best guess, so in tab
 
 | Key | Does |
 |---|---|
-| <kbd>↓</kbd> <kbd>↑</kbd> | A little; hold to keep going |
+| <kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd>, or <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> | A little; hold to keep going |
+| <kbd>+</kbd> <kbd>-</kbd> | Zoom in, out, in apps that support pinching; hold to keep going |
 | <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Most of a page down, up |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd> + <kbd>Tab</kbd> | Next, previous panel |
 | <kbd>9</kbd> | Choose another panel |
