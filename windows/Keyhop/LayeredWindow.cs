@@ -19,8 +19,14 @@ namespace Keyhop
 
         public void Show(Bitmap picture, Point at)
         {
-            IntPtr screen = Native.GetDC(IntPtr.Zero), memory = Native.CreateCompatibleDC(screen);
-            IntPtr bitmap = picture.GetHbitmap(Color.FromArgb(0)), old = Native.SelectObject(memory, bitmap);
+            var bitmap = picture.GetHbitmap(Color.FromArgb(0));
+            try { Show(bitmap, picture.Size, at); } finally { Native.DeleteObject(bitmap); }
+        }
+
+        /// <summary>Shows a picture already turned into a Windows bitmap. The caller deletes it.</summary>
+        public void Show(IntPtr bitmap, Size picture, Point at)
+        {
+            IntPtr screen = Native.GetDC(IntPtr.Zero), memory = Native.CreateCompatibleDC(screen), old = Native.SelectObject(memory, bitmap);
             try
             {
                 var position = new Native.POINT { X = at.X, Y = at.Y };
@@ -33,7 +39,6 @@ namespace Keyhop
             finally
             {
                 Native.SelectObject(memory, old);
-                Native.DeleteObject(bitmap);
                 Native.DeleteDC(memory);
                 Native.ReleaseDC(IntPtr.Zero, screen);
             }

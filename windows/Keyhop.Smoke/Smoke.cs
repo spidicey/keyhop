@@ -1,5 +1,6 @@
 // Drives the real Keyhop.exe with key presses, and checks what a test window receives.
 // Usage: Keyhop.Smoke.exe <path to Keyhop.exe> <folder for screenshots>
+//        Keyhop.Smoke.exe --scale <steps above the recommended scaling>
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -32,6 +33,7 @@ internal static class Smoke
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args[0] == "--scale") return Scaling.Raise(int.Parse(args[1])) ? 0 : 1;
         args[0] = Path.GetFullPath(args[0]); // Windows will not start a program from a path with forward slashes
         shots = args[1];
         Directory.CreateDirectory(shots);
@@ -292,7 +294,11 @@ internal static class Smoke
         Press(Ctrl, Enter); Thread.Sleep(400);
         Shot("12-closed");
         Press('Q');
-        Check("the shortcut closes the labels again", Ui(() => text.Text.EndsWith("q", StringComparison.OrdinalIgnoreCase)), Ui(() => text.Text));
+        Check("the shortcut closes the labels again, and no other key reached the app", string.Equals(Ui(() => text.Text), Text + "q", StringComparison.OrdinalIgnoreCase), Ui(() => text.Text));
+
+        Reset();
+        for (var i = 0; i < 6; i++) { Open(); Press(Quote); Press(Tick); Press(Slash); Press(Slash); Press(Native.VK_TAB); Press(Quote); Press(Native.VK_ESCAPE); }
+        Check("quick key presses on a full screen of labels never reach the app", Ui(() => text.Text) == Text, Ui(() => text.Text));
 
         Reset();
         Open(); Mouse.Run(() => { }); // a real mouse click, without Keyhop's mark, closes the labels
@@ -306,7 +312,8 @@ internal static class Smoke
 
         Process.Start(exe).WaitForExit(5000);
         Thread.Sleep(1500);
-        Check("opening Keyhop again shows its settings", FindWindow(null, "Keyhop Settings") != IntPtr.Zero);
+        var settings = FindWindow(null, "Keyhop Settings");
+        Check("opening Keyhop again shows its settings in front", settings != IntPtr.Zero && Native.GetForegroundWindow() == settings);
         Shot("13-settings");
     }
 }

@@ -50,6 +50,7 @@ namespace Keyhop
         [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
         [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr window, out int process);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, StringBuilder name, int max);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);

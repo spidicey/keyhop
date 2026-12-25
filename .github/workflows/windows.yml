@@ -24,6 +24,14 @@ jobs:
         run: |
           & windows/Keyhop.Smoke/bin/Release/net48/Keyhop.Smoke.exe windows/Keyhop/bin/Release/net48/Keyhop.exe shots | Out-Host
           exit $LASTEXITCODE
+      - name: Drive the real app at 150% scaling
+        run: |
+          $smoke = "windows/Keyhop.Smoke/bin/Release/net48/Keyhop.Smoke.exe"
+          & $smoke --scale 2 | Out-Host
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Sleep 3
+          & $smoke windows/Keyhop/bin/Release/net48/Keyhop.exe shots/150 | Out-Host
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:

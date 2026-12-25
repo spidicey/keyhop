@@ -107,18 +107,24 @@ namespace Keyhop
                 ShowFound(cells, cells);
                 return;
             }
-            view.Hide(wait: hadBar != null); // so our own bar is not in the picture
-            byte[] grey;
-            int width, height;
-            try { grey = target.Capture(area, out width, out height); }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is ExternalException || e is ArgumentException)
-            {
-                view.Show();
-                view.Bar = new Bar { Status = "Could not read the screen: " + e.Message, MustBeFull = true };
-                return;
-            }
+            view.Hide();
+            var on = target;
             Task.Run(() =>
             {
+                if (hadBar != null) { Native.DwmFlush(); Native.DwmFlush(); } // wait until our own bar is really off the screen
+                byte[] grey;
+                int width, height;
+                try { grey = on.Capture(area, out width, out height); }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is ExternalException || e is ArgumentException)
+                {
+                    ui.Post(_ =>
+                    {
+                        if (current != scan) return;
+                        view.Bar = new Bar { Status = "Could not read the screen: " + e.Message, MustBeFull = true };
+                        view.Show();
+                    }, null);
+                    return;
+                }
                 var found = Detect.Boxes(grey, width, height).Select(b => b.Offset(area.X, area.Y)).ToList();
                 var foundWords = Labels.Merge(Labels.JoinPunctuation(found));
                 var foundChunks = Labels.Merge(Labels.GroupWords(found));

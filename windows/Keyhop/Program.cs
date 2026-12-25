@@ -13,7 +13,12 @@ namespace Keyhop
             using (var opened = new EventWaitHandle(false, EventResetMode.AutoReset, "Keyhop.OpenSettings", out var isFirst))
             {
                 // Opening Keyhop again while it runs is the natural way to look for its settings.
-                if (!isFirst) { opened.Set(); return; }
+                if (!isFirst)
+                {
+                    Native.AllowSetForegroundWindow(-1); // or the settings would open behind the window in front
+                    opened.Set();
+                    return;
+                }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());

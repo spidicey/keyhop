@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Keyhop.Core;
 
@@ -22,7 +23,9 @@ namespace Keyhop
         public bool MustBeFull;
     }
 
-    /// <summary>Draws the labels and the bar on one screen.</summary>
+    /// <summary>Draws the labels and the bar on one screen. The main thread only sets what to show: working out where things go
+    /// and drawing them happens on another thread. The main thread also answers Windows about every key press, and Windows
+    /// passes the key on to the app underneath if that takes longer than about 0.3 seconds.</summary>
     internal sealed class Overlay
     {
         public static readonly Pt Centre = new Pt(0.5, 0.5);
@@ -32,72 +35,110 @@ namespace Keyhop
         private struct Tag { public Hint Hint; public Rect Frame, LayerFrame; public int Layer; public Color Colour; }
         private struct Run { public string Text; public Color Colour; public bool Bold, Boxed; }
 
+        /// <summary>What to show. Never changed once made; lists in it are replaced, not edited.</summary>
+        private sealed class View
+        {
+            public Target Target;
+            public List<Hint> Hints = new List<Hint>();
+            public List<Rect> Picks = new List<Rect>();
+            public Bar Bar;
+            public string Typed = "";
+            public Pt Fraction = Centre;
+            public bool MarksPath, Centred;
+            public int? Part;
+            public int LabelSize;
+            public View With(Action<View> change) { var copy = (View)MemberwiseClone(); change(copy); return copy; }
+        }
+
+        // Main thread
         private readonly LayeredWindow window = new LayeredWindow();
         private readonly SynchronizationContext ui = SynchronizationContext.Current;
+        private View view = new View();
+        private bool shown;
+
+        public Target Target { get => view.Target; set => Set(v => v.Target = value); } // set it before the labels
+        public List<Hint> Hints { get => view.Hints; set => Set(v => { v.Hints = value; v.Part = null; v.LabelSize = AppSettings.LabelSize; }); }
+        public List<Rect> Picks { get => view.Picks; set => Set(v => v.Picks = value); }
+        public string Typed { get => view.Typed; set => Set(v => v.Typed = value); }
+        public Pt Fraction { get => view.Fraction; set => Set(v => v.Fraction = value); }
+        /// <summary>Path mode: also mark everything between the picks.</summary>
+        public bool MarksPath { set => Set(v => v.MarksPath = value); }
+        /// <summary>Puts labels in the middle of their box, for the grid.</summary>
+        public bool Centred { set => Set(v => v.Centred = value); }
+        /// <summary>Show only this layer of crowded labels, so nothing in it is hidden. Null shows them all.</summary>
+        public int? Part { get => view.Part; set => Set(v => v.Part = value); }
+        /// <summary>Null hides it.</summary>
+        public Bar Bar { get => view.Bar; set => Set(v => v.Bar = value); }
+        public int PartCount
+        {
+            get { lock (tagLock) { PlaceTags(view); return tags.Select(t => t.Layer).DefaultIfEmpty(0).Max() + 1; } }
+        }
+
+        private void Set(Action<View> change) { view = view.With(change); Redraw(); }
+
+        public void Show() { shown = true; Redraw(); }
+
+        /// <summary>Takes it off the screen at once.</summary>
+        public void Hide() { shown = false; window.Hide(); }
+
+        private void Redraw()
+        {
+            if (!shown) return;
+            lock (wanted) { next = view; Monitor.Pulse(wanted); }
+        }
+
+        private void Present(View drawn, IntPtr bitmap, Size size)
+        {
+            // Something newer may already be on its way, but only a hidden or moved overlay makes this one wrong.
+            if (shown && drawn.Target == view.Target) window.Show(bitmap, size, drawn.Target.Screen.Location);
+            Native.DeleteObject(bitmap);
+        }
+
+        // Drawing thread
+        private readonly object wanted = new object(), tagLock = new object();
+        private View next;
         private readonly Font bold = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel);
         private readonly Font plain = new Font("Segoe UI", 13, FontStyle.Regular, GraphicsUnit.Pixel);
         private readonly StringFormat exact = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.MeasureTrailingSpaces | StringFormatFlags.NoWrap };
         private readonly Graphics ruler;
-        private Target target;
-        private bool shown, drawing;
-        private List<Hint> hints = new List<Hint>();
+        private List<Hint> taggedHints; // what the tags were made for
+        private Target taggedTarget;
         private List<Tag> tags = new List<Tag>();
-        private List<Rect> picks = new List<Rect>();
-        private Bar bar;
+        private Bar placedFor;
         private (Layout Layout, Rect Frame)? placed;
-        private int? part;
-        private string typed = "";
-        private Pt fraction = Centre;
-        private bool marksPath;
 
         public Overlay()
         {
             Drawing.Canvas(1, 1, 1, out ruler);
+            new Thread(DrawForever) { IsBackground = true, Name = "Keyhop drawing" }.Start();
         }
 
-        public List<Hint> Hints { get => hints; set { hints = value; PlaceTags(); PlaceBar(); } }
-        public List<Rect> Picks { get => picks; set { picks = value; PlaceBar(); } }
-        public string Typed { get => typed; set { typed = value; Redraw(); } }
-        public Pt Fraction { get => fraction; set { fraction = value; Redraw(); } }
-        /// <summary>Path mode: also mark everything between the picks.</summary>
-        public bool MarksPath { get => marksPath; set { marksPath = value; Redraw(); } }
-        /// <summary>Puts labels in the middle of their box, for the grid.</summary>
-        public bool Centred;
-        /// <summary>Show only this layer of crowded labels, so nothing in it is hidden. Null shows them all.</summary>
-        public int? Part { get => part; set { part = value; Redraw(); } }
-        public int PartCount { get; private set; } = 1;
-
-        /// <summary>Null hides it.</summary>
-        public Bar Bar
+        private void DrawForever()
         {
-            get => bar;
-            set
+            while (true)
             {
-                if (bar != null && bar.MustBeFull) placed = null; // go back to the usual place, not where the big list was
-                bar = value;
-                PlaceBar();
+                View v;
+                lock (wanted)
+                {
+                    while (next == null) Monitor.Wait(wanted);
+                    v = next; // several changes in a row are drawn once
+                    next = null;
+                }
+                if (v.Target == null) continue;
+                try
+                {
+                    using (var picture = Draw(v))
+                    {
+                        var bitmap = picture.GetHbitmap(Color.FromArgb(0));
+                        var size = picture.Size;
+                        ui.Post(_ => Present(v, bitmap, size), null);
+                    }
+                }
+                catch (Exception e) when (e is ExternalException || e is ArgumentException) // the screen changed while drawing
+                {
+                    System.Diagnostics.Trace.WriteLine("Keyhop: " + e);
+                }
             }
-        }
-
-        /// <summary>The screen to draw on. Set it before the labels.</summary>
-        public Target Target { get => target; set => target = value; }
-
-        public void Show() { shown = true; Redraw(); }
-
-        /// <summary>Takes it off the screen at once, and waits until Windows has drawn that.</summary>
-        public void Hide(bool wait = false)
-        {
-            shown = false;
-            window.Hide();
-            if (wait) { Native.DwmFlush(); Native.DwmFlush(); }
-        }
-
-        /// <summary>Several changes in a row are drawn once.</summary>
-        private void Redraw()
-        {
-            if (drawing || !shown) return;
-            drawing = true;
-            ui.Post(_ => { drawing = false; if (shown) Draw(); }, null);
         }
 
         /// <summary>Purple at the top through pink and red to orange at the bottom, each dark enough for white text.</summary>
@@ -111,68 +152,72 @@ namespace Keyhop
             return Color.FromArgb((int)(a.Item1 + (b.Item1 - a.Item1) * t), (int)(a.Item2 + (b.Item2 - a.Item2) * t), (int)(a.Item3 + (b.Item3 - a.Item3) * t));
         }
 
-        private static Font LabelFont() => new Font("Consolas", AppSettings.LabelSize, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static Font LabelFont(View v) => new Font("Consolas", Math.Max(v.LabelSize, 1), FontStyle.Bold, GraphicsUnit.Pixel);
 
-        private void PlaceTags()
+        /// <summary>Works out where labels go, unless that is already done. Call with the tag lock held.</summary>
+        private void PlaceTags(View v)
         {
-            part = null;
-            var boxes = hints.Select(h => h.Box).ToList();
+            if (v.Target == null || (taggedHints == v.Hints && taggedTarget == v.Target)) return;
+            taggedHints = v.Hints;
+            taggedTarget = v.Target;
+            var boxes = v.Hints.Select(h => h.Box).ToList();
             List<Size2> sizes;
-            using (var font = LabelFont())
-                sizes = hints.Select(h => ruler.MeasureString(h.Label, font, PointF.Empty, exact))
+            using (var font = LabelFont(v))
+            using (Drawing.Canvas(1, 1, 1, out var measure))
+            using (measure)
+                sizes = v.Hints.Select(h => measure.MeasureString(h.Label, font, PointF.Empty, exact))
                     .Select(s => new Size2(Math.Ceiling(s.Width) + Padding * 2, Math.Ceiling(s.Height) + 2)).ToList();
-            var bounds = target?.Bounds ?? default;
-            var frames = Centred
+            var bounds = v.Target.Bounds;
+            var frames = v.Centred
                 ? boxes.Zip(sizes, (b, s) => new Rect(b.MidX - s.W / 2, b.MidY - s.H / 2, s.W, s.H)).ToList()
                 : Geometry.LabelFrames(boxes, sizes, bounds);
-            var layers = Centred ? frames.Select(f => (Layer: 0, Frame: f)).ToList() : Geometry.LabelLayers(boxes, sizes, bounds);
-            PartCount = layers.Select(l => l.Layer).DefaultIfEmpty(0).Max() + 1;
+            var layers = v.Centred ? frames.Select(f => (Layer: 0, Frame: f)).ToList() : Geometry.LabelLayers(boxes, sizes, bounds);
             double top = boxes.Select(b => b.MidY).DefaultIfEmpty(0).Min(), bottom = boxes.Select(b => b.MidY).DefaultIfEmpty(0).Max();
-            tags = hints.Select((h, i) => new Tag
+            tags = v.Hints.Select((h, i) => new Tag
             {
                 Hint = h, Frame = frames[i], Layer = layers[i].Layer, LayerFrame = layers[i].Frame,
                 Colour = ColourAt((boxes[i].MidY - top) / Math.Max(bottom - top, 1)),
             }).ToList();
-            Redraw();
         }
 
         private static RectangleF F(Rect r) => new RectangleF((float)r.X, (float)r.Y, (float)r.W, (float)r.H);
 
-        private void Draw()
+        private Bitmap Draw(View v)
         {
-            using (var picture = Drawing.Canvas(target.Screen.Width, target.Screen.Height, target.Scale, out var g))
+            List<Tag> tags;
+            lock (tagLock) { PlaceTags(v); tags = this.tags; }
+            PlaceBar(v, tags);
+            var picture = Drawing.Canvas(v.Target.Screen.Width, v.Target.Screen.Height, v.Target.Scale, out var g);
+            using (g)
+            using (var font = LabelFont(v))
             {
-                using (g)
-                using (var font = LabelFont())
+                var chosen = v.MarksPath ? Geometry.Along(v.Picks, v.Hints.Select(h => h.Box).ToList()) : v.Picks;
+                foreach (var box in chosen)
                 {
-                    var chosen = marksPath ? Geometry.Along(picks, hints.Select(h => h.Box).ToList()) : picks;
-                    foreach (var box in chosen)
-                    {
-                        Drawing.Fill(g, F(box.Inset(-2, -2)), 4, Color.FromArgb(56, Drawing.Accent));
-                        Drawing.Outline(g, F(box.Inset(-2, -2)), 4, Drawing.Accent, 1.5f);
-                    }
-                    foreach (var tag in tags) DrawTag(g, font, tag, chosen.Contains(tag.Hint.Box));
-                    if (bar != null && placed is (Layout, Rect) p)
-                    {
-                        Drawing.Fill(g, F(p.Item2), 6, Color.FromArgb(226, 0, 0, 0));
-                        DrawLines(g, Lines(bar, p.Item1), p.Item2.X + 10, p.Item2.Y + 6);
-                    }
+                    Drawing.Fill(g, F(box.Inset(-2, -2)), 4, Color.FromArgb(56, Drawing.Accent));
+                    Drawing.Outline(g, F(box.Inset(-2, -2)), 4, Drawing.Accent, 1.5f);
                 }
-                window.Show(picture, target.Screen.Location);
+                foreach (var tag in tags) DrawTag(g, font, v, tag, chosen.Contains(tag.Hint.Box));
+                if (v.Bar != null && placed is (Layout, Rect) p)
+                {
+                    Drawing.Fill(g, F(p.Item2), 6, Color.FromArgb(226, 0, 0, 0));
+                    DrawLines(g, Lines(v.Bar, p.Item1), p.Item2.X + 10, p.Item2.Y + 6);
+                }
             }
+            return picture;
         }
 
-        private void DrawTag(Graphics g, Font font, Tag tag, bool isChosen)
+        private void DrawTag(Graphics g, Font font, View v, Tag tag, bool isChosen)
         {
-            var isInLayer = tag.Layer == part;
-            // A typed letter brings back matches from every layer.
-            if (!isChosen && !(tag.Hint.Label.StartsWith(typed, StringComparison.Ordinal) && (part == null || isInLayer || typed != ""))) return;
+            var isInLayer = tag.Layer == v.Part;
+            // A v.Typed letter brings back matches from every layer.
+            if (!isChosen && !(tag.Hint.Label.StartsWith(v.Typed, StringComparison.Ordinal) && (v.Part == null || isInLayer || v.Typed != ""))) return;
             var frame = isInLayer ? tag.LayerFrame : tag.Frame;
             var box = tag.Hint.Box;
-            if ((typed != "" || isInLayer) && !isChosen) Drawing.Outline(g, F(box.Inset(-1.5, -1.5)), 3, tag.Colour, 2);
-            if (!fraction.Equals(Centre))
+            if ((v.Typed != "" || isInLayer) && !isChosen) Drawing.Outline(g, F(box.Inset(-1.5, -1.5)), 3, tag.Colour, 2);
+            if (!v.Fraction.Equals(Centre))
             {
-                var point = Geometry.Target(box, fraction);
+                var point = Geometry.Target(box, v.Fraction);
                 using (var red = new SolidBrush(Color.FromArgb(255, 59, 48))) g.FillEllipse(red, (float)point.X - 2.5f, (float)point.Y - 2.5f, 5, 5);
             }
             Drawing.Fill(g, F(frame.Inset(0.5, 0.5)), 3.5f, isChosen ? Color.White : tag.Colour);
@@ -180,7 +225,7 @@ namespace Keyhop
 
             var x = (float)(frame.X + Padding);
             var y = (float)frame.Y + 1;
-            var done = isChosen ? "" : tag.Hint.Label.Substring(0, typed.Length);
+            var done = isChosen ? "" : tag.Hint.Label.Substring(0, v.Typed.Length);
             using (var faint = new SolidBrush(Color.FromArgb(128, Color.White)))
             using (var brush = new SolidBrush(isChosen ? tag.Colour : Color.White))
             {
@@ -191,15 +236,16 @@ namespace Keyhop
 
         // The bar
 
-        private void PlaceBar()
+        private void PlaceBar(View v, List<Tag> tags)
         {
-            Redraw();
-            if (bar == null || target == null) { placed = null; return; }
-            var bounds = target.Bounds;
+            if (placedFor != v.Bar && placedFor != null && placedFor.MustBeFull) placed = null; // go back to the usual place, not where the big list was
+            var bar = placedFor = v.Bar;
+            if (bar == null) { placed = null; return; }
+            var bounds = v.Target.Bounds;
             // Panels and pictures are too big to stay clear of; their label is enough.
             var obstacles = tags.SelectMany(t => new[] { t.Frame, t.LayerFrame }).ToList();
-            if (!Centred) obstacles.AddRange(tags.Select(t => t.Hint.Box).Where(b => b.H <= 60));
-            if (tags.Count == 0) obstacles.AddRange(picks);
+            if (!v.Centred) obstacles.AddRange(tags.Select(t => t.Hint.Box).Where(b => b.H <= 60));
+            if (tags.Count == 0) obstacles.AddRange(v.Picks);
             var near = new Pt(bounds.MidX, bounds.MaxY - 90);
 
             var layouts = bar.MustBeFull ? new[] { Layout.Wide } : new[] { Layout.Wide, Layout.Tall, Layout.Pill };
