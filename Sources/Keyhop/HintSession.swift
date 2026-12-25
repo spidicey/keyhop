@@ -28,10 +28,15 @@ final class HintSession {
     /// Set after the pointer moved to a label: what it landed on. Keys then fine-tune the pointer or click.
     private var landed: CGRect?
     private var scrolling = false
+    /// Just clicked with Enter: a second Enter within this many seconds makes it a double-click.
+    private var awaitsSecondEnter = false
+    private static let secondEnterTime = 0.4
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
-        tap == nil ? start() : stop()
+        let wantsLabels = tap == nil || awaitsSecondEnter
+        stop()
+        if wantsLabels { start() }
     }
 
     private func start() {
@@ -61,11 +66,17 @@ final class HintSession {
     }
 
     private func stop() {
-        scan += 1
+        hide()
+        awaitsSecondEnter = false
         if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
         tap = nil
         tapSource = nil
+    }
+
+    /// Takes everything off the screen but keeps listening for keys.
+    private func hide() {
+        scan += 1
         view.hints = []
         view.picks = []
         view.bar = nil
@@ -205,21 +216,21 @@ final class HintSession {
     /// After the pointer moved to a label.
     private func showLanded() {
         view.bar = OverlayView.Bar(tools: Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) }, status: Self.landedStatus,
-                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ← → start or end")
+                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ↩↩ double-click")
     }
 
-    private static let tips = "↩  click at pointer     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
+    private static let tips = "↩  click at pointer, ↩↩ double     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
     private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
-    private static let landedStatus = "↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
+    private static let landedStatus = "↩  click     ↩↩  double-click     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
 
     private static let help = """
 
     ⌃D  click two labels     ⌃M  pick several     ⌃P  pick everything along a path
     Then:  ↩ or 1–4, 8  click them     ⌘C  copy their text     ⌘X  cut their text
     ⌃S  keep labels up after a click
-    ↩  click where the pointer is
+    ↩  click where the pointer is     ↩↩  double-click there
     ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
     After Move pointer:  ⇧← ⇧→  word by word     ↩ or 1–4, 8  click there
     Space  scroll down     ⇧Space  scroll up
@@ -237,6 +248,16 @@ final class HintSession {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         // Holding Space keeps scrolling, one glide after another.
         if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space || scrolling { return true }
+        if awaitsSecondEnter {
+            let isEnter = key == kVK_Return || key == kVK_ANSI_KeypadEnter
+            let isPlain = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
+            stop()
+            guard isEnter, isPlain else { return false }
+            Mouse.queue.async {
+                if let point = CGEvent(source: nil)?.location { Mouse.clickAgain(at: point) }
+            }
+            return true
+        }
         if Settings.hotkey.matches(event) { // otherwise a ⌘ or ⌥ shortcut would close the labels and reopen them
             let wantsLabels = landed != nil
             stop()
@@ -365,7 +386,14 @@ final class HintSession {
     }
 
     private func clickAtPointer(_ tool: Tool) {
-        if !sticky { stop() }
+        if tool == .left, !sticky {
+            hide()
+            awaitsSecondEnter = true
+            let current = scan
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.secondEnterTime) { if current == self.scan { self.stop() } }
+        } else if !sticky {
+            stop()
+        }
         Mouse.queue.async {
             guard let point = CGEvent(source: nil)?.location else { return }
             Mouse.use(tool, at: point)

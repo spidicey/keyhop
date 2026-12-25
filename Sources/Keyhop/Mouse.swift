@@ -57,6 +57,12 @@ enum Mouse {
         }
     }
 
+    /// Turns the click just made at `point` into a double-click.
+    static func clickAgain(at point: CGPoint) {
+        post(.leftMouseDown, point, count: 2)
+        post(.leftMouseUp, point, count: 2)
+    }
+
     static func selectText(from start: CGPoint, to end: CGPoint) {
         // Clear any selection first: pressing on selected text would move it instead.
         use(.left, at: start)

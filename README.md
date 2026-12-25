@@ -55,12 +55,13 @@ Picked labels turn white, and a ring shows where each click lands. Words that si
 | Key | Does |
 |---|---|
 | `Enter` | Left click there; `1`-`4` and `8` use that click instead |
+| `Enter` twice | Double-click there |
 | Left, right arrow | Jump to the start or end |
 | `Shift` + left, right arrow | Go through a sentence word by word |
 | `Shift+1` to `Shift+9` | Part-way across |
 | Any other key | Closes Keyhop and goes to the app |
 
-To click where the pointer already is, press the shortcut and then `Enter`.
+To click where the pointer already is, press the shortcut and then `Enter`, or `Enter` twice to double-click.
 
 | Moving around | |
 |---|---|
