@@ -17,9 +17,24 @@ enum PickedText {
         }
     }
 
-    static func take(_ boxes: [CGRect], cut: Bool, on display: CGDirectDisplayID) async {
+    /// With `ends`, the boxes are the lines of one text between two words, and are taken in one go where the app allows it.
+    static func take(_ boxes: [CGRect], ends: (from: CGRect, to: CGRect)? = nil, cut: Bool, on display: CGDirectDisplayID) async {
         var texts = await withCheckedContinuation { done in
-            Mouse.queue.async { done.resume(returning: select(boxes, cut: cut)) }
+            Mouse.queue.async { done.resume(returning: ends == nil ? select(boxes, cut: cut) : [:]) }
+        }
+        if let ends {
+            let text = await withCheckedContinuation { done in
+                Mouse.queue.async { done.resume(returning: grab(from: ends.from, to: ends.to, cut: cut)) }
+            }
+            if let text {
+                await MainActor.run {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    let count = text.split(whereSeparator: \.isWhitespace).count
+                    Toast.show("\(cut ? "Cut" : "Copied") \(count) \(count == 1 ? "word" : "words")")
+                }
+                return
+            }
         }
         if !cut {
             for (i, box) in boxes.enumerated() where texts[i] == nil { texts[i] = reportedText(of: box) }
@@ -59,12 +74,12 @@ enum PickedText {
 
     enum Edit { case select, replace, delete }
 
-    /// Selects one item's text, then leaves it selected, pastes over it or deletes it. Use from `Mouse.queue`.
+    /// Selects the text from one item to another, then leaves it selected, pastes over it or deletes it. Use from `Mouse.queue`.
     /// Returns a message if it could not.
-    static func change(_ box: CGRect, _ edit: Edit) -> String? {
-        let place = place(at: CGPoint(x: box.midX, y: box.midY))
+    static func change(from: CGRect, to: CGRect, _ edit: Edit) -> String? {
+        let place = place(from: from, to: to)
         guard place != .control else { return "This isn't text that can be selected" }
-        let ends = textSelection(from: box, to: box)
+        let ends = textSelection(from: from, to: to)
         Mouse.selectText(from: ends.start, to: ends.end)
         usleep(50_000)
         if edit == .select { return nil }
@@ -90,22 +105,31 @@ enum PickedText {
         var texts: [Int: String] = [:]
         // Last item first, so that cutting does not move the ones still to come.
         let order = boxes.indices.sorted { (boxes[$0].midY, boxes[$0].minX) > (boxes[$1].midY, boxes[$1].minX) }
-        for i in order {
-            let place = place(at: CGPoint(x: boxes[i].midX, y: boxes[i].midY))
-            // Dragging over a button would press it. Copying has a safe fallback, so there it must surely be text.
-            guard place == .text || (cut && place == .unknown) else { continue }
-            let ends = textSelection(from: boxes[i], to: boxes[i])
-            Mouse.selectText(from: ends.start, to: ends.end)
-            usleep(50_000)
-            // Asking the app avoids the prompt macOS shows when an app reads the clipboard.
-            let text = selectedText()
-            if text != nil, !cut { texts[i] = text; continue }
-            let before = NSPasteboard.general.changeCount
-            Mouse.pressCommand(cut ? kVK_ANSI_X : kVK_ANSI_C)
-            for _ in 0..<30 where NSPasteboard.general.changeCount == before { usleep(10_000) }
-            if NSPasteboard.general.changeCount != before { texts[i] = text ?? NSPasteboard.general.string(forType: .string) }
-        }
+        for i in order { texts[i] = grab(from: boxes[i], to: boxes[i], cut: cut) }
         return texts
+    }
+
+    /// Selects from one item to another and takes the app's own text. Nil if that is not possible.
+    private static func grab(from: CGRect, to: CGRect, cut: Bool) -> String? {
+        // Dragging over a button would press it. Copying has a safe fallback, so there it must surely be text.
+        let place = place(from: from, to: to)
+        guard place == .text || (cut && place == .unknown) else { return nil }
+        let ends = textSelection(from: from, to: to)
+        Mouse.selectText(from: ends.start, to: ends.end)
+        usleep(50_000)
+        // Asking the app avoids the prompt macOS shows when an app reads the clipboard.
+        let text = selectedText()
+        if text != nil, !cut { return text }
+        let before = NSPasteboard.general.changeCount
+        Mouse.pressCommand(cut ? kVK_ANSI_X : kVK_ANSI_C)
+        for _ in 0..<30 where NSPasteboard.general.changeCount == before { usleep(10_000) }
+        guard NSPasteboard.general.changeCount != before else { return nil }
+        return text ?? NSPasteboard.general.string(forType: .string)
+    }
+
+    private static func place(from: CGRect, to: CGRect) -> Place {
+        let ends = [from, to].map { place(at: CGPoint(x: $0.midX, y: $0.midY)) }
+        return ends.contains(.control) ? .control : ends.contains(.unknown) ? .unknown : .text
     }
 
     private static func selectedText() -> String? {

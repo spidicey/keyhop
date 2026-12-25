@@ -156,6 +156,74 @@ public func nextWord(from current: CGRect, forward: Bool, in phrase: CGRect, wor
     return inside[min(max(i + (forward ? 1 : -1), 0), inside.count - 1)]
 }
 
+// Reading order, worked out from where words are on screen.
+
+private func onSameLine(_ a: CGRect, _ b: CGRect) -> Bool {
+    min(a.maxY, b.maxY) - max(a.minY, b.minY) >= min(a.height, b.height) / 2
+}
+
+/// The words on this word's line, left to right, up to a gap wide enough to be another column.
+private func line(of word: CGRect, in words: [CGRect]) -> [CGRect] {
+    let row = words.filter { $0 != word && onSameLine($0, word) }.sorted { $0.minX < $1.minX }
+    var line = [word]
+    for next in row where next.minX > word.minX {
+        guard next.minX - line.last!.maxX <= 60 else { break }
+        line.append(next)
+    }
+    for previous in row.reversed() where previous.minX <= word.minX {
+        guard line[0].minX - previous.maxX <= 60 else { break }
+        line.insert(previous, at: 0)
+    }
+    return line
+}
+
+/// The next line down or up in the same column. A blank line or two may lie between.
+private func nextLine(from word: CGRect, down: Bool, in words: [CGRect]) -> [CGRect] {
+    let line = line(of: word, in: words), left = line[0].minX, right = line.map(\.maxX).max()!
+    let near = words.filter {
+        !onSameLine($0, word) && ($0.midY > word.midY) == down && $0.minX < right && $0.maxX > left
+            && (down ? $0.minY - word.maxY : word.minY - $0.maxY) <= 4 * max(word.height, 10)
+    }
+    guard let closest = near.min(by: { abs($0.midY - word.midY) < abs($1.midY - word.midY) }) else { return [] }
+    return KeyhopCore.line(of: closest, in: words)
+}
+
+public func wordAfter(_ word: CGRect, in words: [CGRect]) -> CGRect? {
+    let line = line(of: word, in: words), i = line.firstIndex(of: word)!
+    return i + 1 < line.count ? line[i + 1] : nextLine(from: word, down: true, in: words).first
+}
+
+public func wordBefore(_ word: CGRect, in words: [CGRect]) -> CGRect? {
+    let line = line(of: word, in: words), i = line.firstIndex(of: word)!
+    return i > 0 ? line[i - 1] : nextLine(from: word, down: false, in: words).last
+}
+
+public func wordBelow(_ word: CGRect, in words: [CGRect]) -> CGRect? {
+    nextLine(from: word, down: true, in: words).min { abs($0.midX - word.midX) < abs($1.midX - word.midX) }
+}
+
+public func wordAbove(_ word: CGRect, in words: [CGRect]) -> CGRect? {
+    nextLine(from: word, down: false, in: words).min { abs($0.midX - word.midX) < abs($1.midX - word.midX) }
+}
+
+/// One box per line for the text between two words, whichever comes first. Just the two words if they are not in one text.
+public func highlight(from: CGRect, to: CGRect, in words: [CGRect]) -> [CGRect] {
+    let isForward = onSameLine(from, to) ? to.minX >= from.minX : to.midY > from.midY
+    let (start, end) = isForward ? (from, to) : (to, from)
+    var lines = [start], word = start
+    while word != end {
+        guard let next = wordAfter(word, in: words), next.minY < end.maxY else { return [start, end] }
+        if onSameLine(next, word), next.minX > word.minX { lines[lines.count - 1] = lines.last!.union(next) } else { lines.append(next) }
+        word = next
+    }
+    return lines
+}
+
+/// The boxes that can be words: not pictures, and not panels around other things.
+public func textWords(_ boxes: [CGRect]) -> [CGRect] {
+    boxes.filter { box in box.height <= 32 && !boxes.contains { $0 != box && box.contains($0) } }
+}
+
 private extension CGRect {
     var area: CGFloat { width * height }
 }

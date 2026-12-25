@@ -79,4 +79,37 @@ final class GeometryTests: XCTestCase {
         XCTAssertTrue(worst.frame.intersects(CGRect(x: 0, y: 290, width: 800, height: 20)), "uses the gap")
         XCTAssertFalse(freeSpot(for: CGSize(width: 900, height: 40), avoiding: [], in: bounds, near: near).isFree, "too big")
     }
+
+    // A sidebar beside a paragraph:   Inbox    The quick brown fox
+    //                                 Sent     jumps over
+    //                                          (blank line)
+    //                                 Drafts   the lazy dog
+    private func w(_ x: CGFloat, _ line: CGFloat, _ width: CGFloat = 40) -> CGRect { CGRect(x: x, y: 20 + line * 18, width: width, height: 11) }
+    private var sidebar: [CGRect] { [w(10, 0), w(10, 1), w(10, 3)] }
+    private var text: [CGRect] { [w(200, 0), w(245, 0), w(290, 0), w(335, 0), w(200, 1), w(245, 1), w(200, 3), w(245, 3), w(290, 3)] }
+
+    func testNextAndPreviousWordFollowTheTextAndStayInItsColumn() {
+        let all = (sidebar + text).reversed() as [CGRect]
+        for (a, b) in zip(text, text.dropFirst()) {
+            XCTAssertEqual(wordAfter(a, in: all), b)
+            XCTAssertEqual(wordBefore(b, in: all), a)
+        }
+        XCTAssertNil(wordAfter(text.last!, in: all))
+        XCTAssertNil(wordBefore(text[0], in: all))
+        XCTAssertEqual(wordAfter(sidebar[0], in: all), sidebar[1])
+        XCTAssertEqual(wordBelow(text[3], in: all), text[5], "the closest word when the next line is shorter")
+        XCTAssertEqual(wordBelow(text[5], in: all), text[7])
+        XCTAssertEqual(wordAbove(text[8], in: all), text[5])
+        XCTAssertNil(wordAbove(text[1], in: all))
+        XCTAssertNil(wordAfter(w(900, 9), in: all), "nothing nearby")
+    }
+
+    func testHighlightIsOneBoxPerLineInEitherDirection() {
+        let all = sidebar + text
+        let lines = [CGRect(x: 245, y: 20, width: 130, height: 11), CGRect(x: 200, y: 38, width: 85, height: 11), CGRect(x: 200, y: 74, width: 85, height: 11)]
+        XCTAssertEqual(highlight(from: text[1], to: text[7], in: all), lines)
+        XCTAssertEqual(highlight(from: text[7], to: text[1], in: all), lines)
+        XCTAssertEqual(highlight(from: text[2], to: text[2], in: all), [text[2]])
+        XCTAssertEqual(highlight(from: sidebar[0], to: text[8], in: all), [sidebar[0], text[8]], "different columns")
+    }
 }

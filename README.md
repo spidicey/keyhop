@@ -50,9 +50,13 @@ When labels cover each other or your text, press <kbd>`</kbd> to see them one pa
 
 <img src="docs/images/reveal.png" width="420" alt="Only some words have labels, each outlined and fully readable">
 
+### Select text and copy it
+
+Press <kbd>6</kbd> and type the label of the first word. Then stretch the highlight with <kbd>Shift</kbd> and the arrow keys, or type the label of the last word. When it covers what you want, press <kbd>Cmd</kbd> + <kbd>C</kbd> to copy it. Nothing in the app changes until then.
+
 ### Aim exactly
 
-After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Shift</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
+After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Option</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
 
 Or act on the text right there: copy, cut, paste, replace, delete or select it.
 
@@ -74,7 +78,7 @@ Press a number, then type a label.
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Left click, right click, double-click, middle click |
 | <kbd>5</kbd> | Drag: type the start label, then the end label |
-| <kbd>6</kbd> | Select text from one label to another |
+| <kbd>6</kbd> | Select text: type the label of the first word, then stretch |
 | <kbd>7</kbd> | Move the pointer. This is where Keyhop starts; Settings can change it |
 | <kbd>8</kbd> | Command-click, for example to add files to a selection |
 
@@ -86,7 +90,7 @@ Press a number, then type a label.
 | <kbd>Enter</kbd> <kbd>Enter</kbd> | Double-click there |
 | <kbd>←</kbd> <kbd>→</kbd> | Start or end of the item |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Top or bottom of the item |
-| <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label |
+| <kbd>Option</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label |
 | <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> | Part-way across; <kbd>Shift</kbd> + <kbd>0</kbd> is the centre |
 
 After the pointer has moved to a label, you can also act on what it landed on:
@@ -97,10 +101,24 @@ After the pointer has moved to a label, you can also act on what it landed on:
 | <kbd>Cmd</kbd> + <kbd>V</kbd> | Click there and paste |
 | <kbd>Shift</kbd> + <kbd>Cmd</kbd> + <kbd>V</kbd> | Replace its text with the clipboard |
 | <kbd>Backspace</kbd> | Delete its text |
-| <kbd>6</kbd> | Select its text |
+| <kbd>6</kbd>, or <kbd>Shift</kbd> with an arrow | Select its text and stretch from there |
 | <kbd>5</kbd> | Start a drag there; then type the end label |
 
 Any other key closes Keyhop and goes to the app.
+
+### Selecting text
+
+| Key | Does |
+|---|---|
+| <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> | One word less or more |
+| <kbd>Shift</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | One line less or more |
+| A label | Reach to that word |
+| <kbd>Cmd</kbd> + <kbd>C</kbd>, <kbd>Cmd</kbd> + <kbd>X</kbd> | Copy or cut the highlighted text |
+| <kbd>Shift</kbd> + <kbd>Cmd</kbd> + <kbd>V</kbd>, <kbd>Backspace</kbd> | Replace it with the clipboard, or delete it |
+| <kbd>Enter</kbd> | Just select it in the app |
+| <kbd>Esc</kbd> | Cancel, with nothing changed |
+
+This works for text you can see. The highlight is Keyhop's best guess, so in tables and columns the app may select something slightly different.
 
 ### Several items
 

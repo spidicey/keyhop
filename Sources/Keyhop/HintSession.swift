@@ -27,6 +27,8 @@ final class HintSession {
     private var words: [CGRect] = [], phrases: [CGRect] = []
     /// Set after the pointer moved to a label: what it landed on. Keys then fine-tune the pointer or click.
     private var landed: CGRect?
+    /// The text being picked: one end stays, keys and labels move the other. Nothing in the app changes until an action.
+    private var stretch: (fixed: CGRect, end: CGRect)?
     private var scrolling = false
     /// Just clicked with Enter: a second Enter within this many seconds makes it a double-click.
     private var awaitsSecondEnter = false
@@ -81,6 +83,7 @@ final class HintSession {
         view.picks = []
         view.bar = nil
         landed = nil
+        stretch = nil
         window.orderOut(nil)
     }
 
@@ -224,8 +227,10 @@ final class HintSession {
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
     private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
     private static let landedActions = [("↩", "Click"), ("↩↩", "Double-click"), ("2", "Right click"), ("⌘C", "Copy"), ("⌘X", "Cut"),
-                                        ("⌘V", "Paste here"), ("⇧⌘V", "Replace"), ("⌫", "Delete"), ("6", "Select"), ("5", "Drag from here")]
-    private static let landedStatus = "Aim:  ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
+                                        ("⌘V", "Paste here"), ("⇧⌘V", "Replace"), ("⌫", "Delete"), ("6", "Select more"), ("5", "Drag from here")]
+    private static let stretchActions = [("⌘C", "Copy"), ("⌘X", "Cut"), ("⇧⌘V", "Replace"), ("⌫", "Delete"), ("↩", "Just select"), ("Esc", "Cancel")]
+    private static let stretchStatus = "Selecting:  ⇧← ⇧→  by word     ⇧↑ ⇧↓  by line     or type the label of the last word"
+    private static let landedStatus = "Aim:  ← →  start or end     ⌥← ⌥→  word by word     ⇧1–9  part-way across     ⇧← ⇧→  select more"
 
     private static let help = """
 
@@ -234,7 +239,8 @@ final class HintSession {
     ⌃S  keep labels up after a click
     ↩  click where the pointer is     ↩↩  double-click there
     ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
-    After Move pointer:  ⇧← ⇧→  word by word     ↩ or 1–4, 8  click there     5  drag from there     6  select it
+    After Move pointer:  ⌥← ⌥→  word by word     ↩ or 1–4, 8  click there     5  drag from there
+    Select text:  6 and the first word, or ⇧← ⇧→ ⇧↑ ⇧↓ after Move pointer;  then arrows or a label for the last word
     ⌘C  copy     ⌘X  cut     ⌘V  paste there     ⇧⌘V  replace with the clipboard     ⌫  delete
     Space  scroll down     ⇧Space  scroll up
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
@@ -272,22 +278,30 @@ final class HintSession {
             takeText(cut: letter == "x")
             return true
         }
-        if landed != nil, event.flags.contains(.maskCommand), event.flags.intersection([.maskAlternate, .maskControl]).isEmpty,
+        if landed != nil || stretch != nil, event.flags.contains(.maskCommand), event.flags.intersection([.maskAlternate, .maskControl]).isEmpty,
            let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() {
             switch letter {
             case "c": takeText(cut: false); return true
             case "x": takeText(cut: true); return true
-            case "v": event.flags.contains(.maskShift) ? change(.replace) : pasteAtPointer(); return true
+            case "v" where event.flags.contains(.maskShift): change(.replace); return true
+            case "v" where landed != nil: pasteAtPointer(); return true
             default: break
             }
+        }
+        if let landed, event.flags.intersection([.maskCommand, .maskAlternate]) == .maskAlternate, key == kVK_LeftArrow || key == kVK_RightArrow {
+            view.picks = [nextWord(from: view.picks[0], forward: key == kVK_RightArrow, in: landed, words: words)]
+            view.fraction = OverlayView.centre
+            movePointer()
+            return true
         }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
             stop()
             return false
         }
         let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
-        if let landed { return fineTune(key, shift: shift, control: control, in: landed) }
+        if landed != nil { return fineTune(key, shift: shift, control: control) }
         let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
+        if stretch != nil { return stretchKey(key, letter: letter, control: control) }
 
         switch key {
         case kVK_Escape: stop()
@@ -351,20 +365,18 @@ final class HintSession {
                                  kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
 
     /// Keys after the pointer landed on a label. Anything else closes Keyhop and goes to the app.
-    private func fineTune(_ key: Int, shift: Bool, control: Bool, in phrase: CGRect) -> Bool {
+    private func fineTune(_ key: Int, shift: Bool, control: Bool) -> Bool {
         let digit = Self.digits.firstIndex(of: key)
+        if shift, Self.arrows.contains(key) {
+            startStretch(view.picks[0])
+            return stretchKey(key, letter: "", control: false)
+        }
         switch key {
         case kVK_Escape: stop()
         case kVK_Return, kVK_ANSI_KeypadEnter: clickAtPointer(.left)
         case kVK_Delete: change(.delete)
         case kVK_LeftArrow, kVK_RightArrow:
-            let forward = key == kVK_RightArrow
-            if shift {
-                view.picks = [nextWord(from: view.picks[0], forward: forward, in: phrase, words: words)]
-                view.fraction = OverlayView.centre
-            } else {
-                view.fraction = CGPoint(x: forward ? 1 : 0, y: 0.5)
-            }
+            view.fraction = CGPoint(x: key == kVK_RightArrow ? 1 : 0, y: 0.5)
             movePointer()
         case kVK_UpArrow, kVK_DownArrow:
             view.fraction = CGPoint(x: 0.5, y: key == kVK_DownArrow ? 1 : 0)
@@ -375,7 +387,7 @@ final class HintSession {
                 movePointer()
             } else if let digit, !control, let picked = Tool(rawValue: digit) {
                 if picked == .selectText {
-                    change(.select)
+                    startStretch(view.picks[0])
                 } else if picked == .drag || picked == .move {
                     tool = picked
                     landed = nil
@@ -390,6 +402,62 @@ final class HintSession {
                 stop()
                 return false
             }
+        }
+        return true
+    }
+
+    private static let arrows = [kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow]
+
+    private func startStretch(_ box: CGRect) {
+        landed = nil
+        tool = .selectText // labels every word
+        stretch = (nextWord(from: box, forward: true, in: box, words: words), nextWord(from: box, forward: false, in: box, words: words))
+        view.fraction = OverlayView.centre
+        label()
+        showStretch()
+    }
+
+    private var stretchLines: [CGRect] {
+        stretch.map { highlight(from: $0.fixed, to: $0.end, in: textWords(words)) } ?? []
+    }
+
+    private func showStretch() {
+        view.picks = stretchLines
+        view.bar = OverlayView.Bar(tools: Self.stretchActions.map { ($0.0, $0.1, false) }, status: Self.stretchStatus,
+                                   short: "⌘C copy  ·  ⇧→ more  ·  ↩ select")
+    }
+
+    /// Keys while stretching. Anything else closes Keyhop and goes to the app.
+    private func stretchKey(_ key: Int, letter: String, control: Bool) -> Bool {
+        guard let (fixed, end) = stretch else { return false }
+        let words = textWords(words)
+        var next: CGRect?
+        switch key {
+        case kVK_Escape: stop(); return true
+        case kVK_Return, kVK_ANSI_KeypadEnter: change(.select); return true
+        case kVK_Delete:
+            if view.typed.isEmpty { change(.delete) } else { view.typed.removeLast() }
+            return true
+        case kVK_ANSI_Grave: revealNext(); showStretch(); return true
+        case kVK_RightArrow: next = wordAfter(end, in: words)
+        case kVK_LeftArrow: next = wordBefore(end, in: words)
+        case kVK_DownArrow: next = wordBelow(end, in: words)
+        case kVK_UpArrow: next = wordAbove(end, in: words)
+        default:
+            guard !control, view.hints.contains(where: { $0.label.hasPrefix(view.typed + letter) }), !letter.isEmpty else {
+                // A letter that starts no label is a slip, not something for the app.
+                if !control, letter.count == 1, letter >= "a", letter <= "z" { return true }
+                stop()
+                return false
+            }
+            view.typed += letter
+            guard let hint = view.hints.first(where: { $0.label == view.typed }) else { return true }
+            view.typed = ""
+            next = hint.box
+        }
+        if let next {
+            stretch = (fixed, next)
+            showStretch()
         }
         return true
     }
@@ -416,12 +484,12 @@ final class HintSession {
         }
     }
 
-    /// Acts on the text of the item the pointer landed on.
+    /// Acts on the stretched text, or on the item the pointer landed on.
     private func change(_ edit: PickedText.Edit) {
-        let box = view.picks[0]
+        let (from, to) = stretch ?? (view.picks[0], view.picks[0])
         stop()
         Mouse.queue.async {
-            if let problem = PickedText.change(box, edit) { DispatchQueue.main.async { Toast.show(problem) } }
+            if let problem = PickedText.change(from: from, to: to, edit) { DispatchQueue.main.async { Toast.show(problem) } }
         }
     }
 
@@ -448,6 +516,10 @@ final class HintSession {
         let typed = view.typed + letter
         if let hint = view.hints.first(where: { $0.label == typed }) {
             view.typed = ""
+            if tool == .selectText, mode != .grid { // grid cells are not words, so there it still takes two labels
+                startStretch(hint.box)
+                return
+            }
             if selection == .multi, !tool.needsTwo, let i = view.picks.firstIndex(of: hint.box) {
                 view.picks.remove(at: i) // picking it again takes it back
                 showStatus()
@@ -473,9 +545,9 @@ final class HintSession {
 
     private func takeText(cut: Bool) {
         guard let display = target?.display else { return }
-        let boxes = pickedBoxes
+        let boxes = stretch == nil ? pickedBoxes : stretchLines, ends = stretch.map { (from: $0.fixed, to: $0.end) }
         stop()
-        Task.detached(priority: .userInitiated) { await PickedText.take(boxes, cut: cut, on: display) }
+        Task.detached(priority: .userInitiated) { await PickedText.take(boxes, ends: ends, cut: cut, on: display) }
     }
 
     /// Uses the tool on the picked labels.
