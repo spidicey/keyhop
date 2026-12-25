@@ -6,6 +6,8 @@ import KeyhopCore
 final class HintSession {
     private enum Mode: String { case vision = "Vision", accessibility = "Accessibility", grid = "Grid" }
 
+    private enum Selection: String { case single = "", dual = "Two labels", multi = "Many labels (↩ to finish)", path = "Path (↩ to finish)" }
+
     private let view = OverlayView()
     private lazy var window = makeOverlayWindow(view: view)
     private var tap: CFMachPort?
@@ -13,7 +15,11 @@ final class HintSession {
     private var target: Target?
     private var mode = Mode.vision
     private var wholeScreen = false
-    private var kind = ClickKind.left
+    private var tool = Tool.left
+    private var selection = Selection.single
+    private var sticky = false
+    private var showHelp = false
+    private var overlapping: [AppWindow] = [] // for cycling with Shift+Q and Shift+E
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
@@ -21,18 +27,28 @@ final class HintSession {
     }
 
     private func start() {
-        guard AXIsProcessTrusted(), let target = currentTarget(), installTap() else {
+        guard AXIsProcessTrusted(), let target = makeTarget(for: frontWindow()), installTap() else {
             requestAccessibility()
             return
         }
-        self.target = target
         mode = .vision
         wholeScreen = target.window == nil
-        kind = .left
+        tool = .left
+        selection = .single
+        sticky = false
+        showHelp = false
+        overlapping = []
+        view.fraction = OverlayView.centre
+        aim(at: target)
+        window.orderFrontRegardless()
+    }
+
+    private func aim(at target: Target) {
+        self.target = target
+        view.picks = []
         view.origin = CGDisplayBounds(target.display).origin
         window.setFrame(target.screen.frame, display: false)
         refresh()
-        window.orderFrontRegardless()
     }
 
     private func stop() {
@@ -42,22 +58,27 @@ final class HintSession {
         tap = nil
         tapSource = nil
         view.hints = []
+        view.picks = []
         window.orderOut(nil)
     }
 
     // MARK: Finding targets
 
+    private var area: CGRect {
+        guard let target else { return .zero }
+        let screenArea = CGDisplayBounds(target.display)
+        // Accessibility only covers the front window.
+        let windowOnly = !wholeScreen || mode == .accessibility
+        return (windowOnly ? target.window?.frame.intersection(screenArea) : nil)?.integral ?? screenArea
+    }
+
     private func refresh() {
         guard let target else { return }
+        let area = area
         scan += 1
         let current = scan
         view.hints = []
         view.typed = ""
-
-        let screenArea = CGDisplayBounds(target.display)
-        // Accessibility only covers the front window.
-        let windowOnly = !wholeScreen || mode == .accessibility
-        let area = (windowOnly ? target.window?.intersection(screenArea) : nil)?.integral ?? screenArea
 
         switch mode {
         case .grid:
@@ -65,7 +86,7 @@ final class HintSession {
         case .accessibility:
             showStatus("Looking…")
             DispatchQueue.global(qos: .userInteractive).async {
-                let boxes = mergeBoxes(accessibilityBoxes(pid: target.pid, in: area))
+                let boxes = mergeBoxes(target.window.map { accessibilityBoxes(pid: $0.pid, in: area) } ?? [])
                 DispatchQueue.main.async { if current == self.scan { self.show(boxes) } }
             }
         case .vision:
@@ -99,43 +120,169 @@ final class HintSession {
 
     private func showStatus(_ note: String? = nil) {
         let range = mode == .accessibility || !wholeScreen ? "Window" : "Screen"
-        view.status = [note, kind.rawValue, mode.rawValue, range].compactMap { $0 }.joined(separator: "  ·  ")
+        let step = tool.needsTwo ? (view.picks.isEmpty ? "pick start" : "pick end") : selection.rawValue
+        let line = [note, tool.name, step, sticky ? "Sticky" : "", mode.rawValue, range, "/ for keys"]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        view.status = showHelp ? Self.help + "\n\n" + line : line
     }
+
+    private static let help = Tool.allCases.map { "\($0.rawValue)  \($0.name)" }.joined(separator: "\n") + """
+
+
+    ⌃D  two labels     ⌃M  many labels     ⌃P  every label along a path
+    ⌃S  keep labels up after a click
+    ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
+    Space  scroll down     ⇧Space  scroll up
+    ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
+    ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
+    Tab  window or screen     [  accessibility     ;  grid
+    ⌫  undo     ↩  finish     Esc  cancel
+    """
 
     // MARK: Keys
 
     /// Returns true if the key was for us and must not reach the app underneath.
     private func handle(_ event: CGEvent) -> Bool {
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return true }
+        let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
+        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space { return true }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
             stop()
             return false
         }
-        switch Int(event.getIntegerValueField(.keyboardEventKeycode)) {
-        case kVK_Escape, kVK_Return: stop()
+        let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
+        let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
+
+        switch key {
+        case kVK_Escape: stop()
+        case kVK_Return, kVK_ANSI_KeypadEnter: selection == .single || view.picks.isEmpty ? stop() : act()
         case kVK_Tab: if target?.window != nil { wholeScreen.toggle(); refresh() }
         case kVK_ANSI_LeftBracket: mode = mode == .accessibility ? .vision : .accessibility; refresh()
         case kVK_ANSI_Semicolon: mode = mode == .grid ? .vision : .grid; refresh()
-        case kVK_ANSI_1: kind = .left; showStatus()
-        case kVK_ANSI_2: kind = .right; showStatus()
-        case kVK_ANSI_3: kind = .double; showStatus()
-        case kVK_Delete: view.typed = String(view.typed.dropLast())
-        default: type(event)
+        case kVK_ANSI_Slash: showHelp.toggle(); showStatus()
+        case kVK_Space: scroll(up: shift)
+        case kVK_LeftArrow: view.fraction = CGPoint(x: 0, y: 0.5)
+        case kVK_RightArrow: view.fraction = CGPoint(x: 1, y: 0.5)
+        case kVK_UpArrow: view.fraction = CGPoint(x: 0.5, y: 0)
+        case kVK_DownArrow: view.fraction = CGPoint(x: 0.5, y: 1)
+        case kVK_Delete:
+            if view.typed.isEmpty { _ = view.picks.popLast() } else { view.typed.removeLast() }
+            showStatus()
+        default:
+            if let digit = Self.digits.firstIndex(of: key) {
+                if shift {
+                    view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
+                } else if let picked = Tool(rawValue: digit) {
+                    tool = picked
+                    view.picks = []
+                    showStatus()
+                }
+            } else if shift {
+                switchWindow(letter)
+            } else if control {
+                switch letter {
+                case "d": choose(.dual)
+                case "m": choose(.multi)
+                case "p": choose(.path)
+                case "s": sticky.toggle(); showStatus()
+                default: break
+                }
+            } else {
+                type(letter)
+            }
         }
         return true
     }
 
-    private func type(_ event: CGEvent) {
+    private static let digits = [kVK_ANSI_0, kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4,
+                                 kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+
+    private func choose(_ new: Selection) {
+        selection = selection == new ? .single : new
+        view.picks = []
+        showStatus()
+    }
+
+    private func type(_ letter: String) {
         // shortcut: labels need a Latin keyboard layout, translate key codes if someone uses Cyrillic etc.
-        guard let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased(), !letter.isEmpty else { return }
+        guard !letter.isEmpty else { return }
         let typed = view.typed + letter
         if let hint = view.hints.first(where: { $0.label == typed }) {
-            let point = CGPoint(x: hint.box.midX, y: hint.box.midY), kind = kind
-            stop()
-            click(point, kind)
+            view.typed = ""
+            view.picks.append(hint.box)
+            let wanted = tool.needsTwo || selection == .dual ? 2 : selection == .single ? 1 : Int.max
+            if view.picks.count >= wanted { act() } else { showStatus() }
         } else if view.hints.contains(where: { $0.label.hasPrefix(typed) }) {
             view.typed = typed
         }
+    }
+
+    /// Uses the tool on the picked labels.
+    private func act() {
+        let tool = tool, fraction = view.fraction
+        var boxes = view.picks
+        if tool.needsTwo {
+            guard boxes.count == 2 else { return }
+        } else if selection == .path {
+            boxes = boxesAlong(boxes, in: view.hints.map(\.box))
+        }
+        if sticky { view.picks = []; showStatus() } else { stop() }
+
+        Mouse.queue.async {
+            switch tool {
+            case .drag:
+                Mouse.drag(from: targetPoint(in: boxes[0], at: fraction), to: targetPoint(in: boxes[1], at: fraction))
+            case .selectText:
+                let ends = textSelection(from: boxes[0], to: boxes[1])
+                // Clear any selection first: pressing on selected text would move it instead.
+                Mouse.use(.left, at: ends.start)
+                usleep(100_000)
+                Mouse.drag(from: ends.start, to: ends.end)
+            default:
+                for box in boxes {
+                    Mouse.use(tool, at: targetPoint(in: box, at: fraction))
+                    usleep(60_000)
+                }
+            }
+        }
+    }
+
+    private func scroll(up: Bool) {
+        let area = area
+        view.picks = []
+        view.hints = [] // they are about to be in the wrong place
+        scan += 1
+        let current = scan
+        Mouse.queue.async { Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if current == self.scan { self.refresh() } }
+    }
+
+    private func switchWindow(_ letter: String) {
+        let windows = openWindows()
+        guard let current = target?.window ?? windows.first else { return }
+        var next: AppWindow?
+        switch letter {
+        case "w", "a", "s", "d":
+            let direction = ["w": CGVector(dx: 0, dy: -1), "a": CGVector(dx: -1, dy: 0),
+                             "s": CGVector(dx: 0, dy: 1), "d": CGVector(dx: 1, dy: 0)][letter]!
+            next = nextWindow(from: current.frame, toward: direction, in: windows.map(\.frame)).map { windows[$0] }
+            overlapping = []
+        case "z":
+            next = windows.first { $0 != current && $0.frame.intersects(current.frame) }
+            overlapping = []
+        case "q", "e":
+            // Keep the order from the first press, because raising a window changes the real order.
+            if !overlapping.contains(current) { overlapping = windows.filter { $0.frame.intersects(current.frame) } }
+            guard let i = overlapping.firstIndex(of: current) else { return }
+            next = overlapping[(i + (letter == "e" ? 1 : overlapping.count - 1)) % overlapping.count]
+        default: return
+        }
+        guard let next, next != current, let newTarget = makeTarget(for: next) else { return }
+        bringToFront(next)
+        scan += 1
+        let scanNow = scan
+        view.hints = []
+        wholeScreen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { if scanNow == self.scan { self.aim(at: newTarget) } }
     }
 
     /// A tap reads keys without taking focus, so open menus and popovers stay open.
@@ -150,7 +297,7 @@ final class HintSession {
             case .tapDisabledByTimeout, .tapDisabledByUserInput:
                 if let tap = session.tap { CGEvent.tapEnable(tap: tap, enable: true) }
             default:
-                session.stop() // the user reached for the mouse
+                if event.getIntegerValueField(.eventSourceUserData) != Mouse.tag { session.stop() } // the user reached for the mouse
             }
             return Unmanaged.passUnretained(event)
         }

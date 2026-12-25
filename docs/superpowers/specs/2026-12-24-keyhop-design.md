@@ -9,7 +9,9 @@
 - Tab switches between the current window and the full screen.
 - Everything runs locally, with no network access.
 
-**Not in the first version:** drag, text selection, multi-select, scrolling, window switching, settings window.
+**Added 2026-12-25 at the user's request:** drag, text selection, multi-select, path, sticky labels, aiming, scrolling, window switching, middle and Command click.
+
+**Not included:** settings window, custom hotkeys, moving windows between displays or desktops.
 
 **Constraints:** needs Accessibility and Screen Recording permission. Measure detection speed early.
 

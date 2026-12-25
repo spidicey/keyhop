@@ -1,0 +1,82 @@
+import AppKit
+
+/// The number is the key that selects the tool.
+enum Tool: Int, CaseIterable {
+    case left = 1, right, double, middle, drag, selectText, move, commandClick
+
+    var name: String {
+        switch self {
+        case .left: "Left click"
+        case .right: "Right click"
+        case .double: "Double-click"
+        case .middle: "Middle click"
+        case .drag: "Drag"
+        case .selectText: "Select text"
+        case .move: "Move pointer"
+        case .commandClick: "⌘ click"
+        }
+    }
+
+    /// Drag and text selection go from one label to another.
+    var needsTwo: Bool { self == .drag || self == .selectText }
+}
+
+/// Sends mouse events. Use from `Mouse.queue`: drags need pauses that must not block the main thread.
+enum Mouse {
+    static let queue = DispatchQueue(label: "keyhop.mouse", qos: .userInteractive)
+    /// Marks our own events, so the key tap can tell them from the user's mouse.
+    static let tag: Int64 = 0x4B484F50
+
+    private static func post(_ type: CGEventType, _ point: CGPoint, _ button: CGMouseButton = .left,
+                             count: Int = 0, flags: CGEventFlags = []) {
+        let event = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type,
+                            mouseCursorPosition: point, mouseButton: button)
+        event?.setIntegerValueField(.mouseEventClickState, value: Int64(count))
+        event?.setIntegerValueField(.eventSourceUserData, value: tag)
+        event?.flags = flags // set even when empty: a Ctrl key still held would make this a right-click
+        event?.post(tap: .cghidEventTap)
+    }
+
+    static func use(_ tool: Tool, at point: CGPoint) {
+        post(.mouseMoved, point)
+        switch tool {
+        case .right:
+            post(.rightMouseDown, point, .right, count: 1)
+            post(.rightMouseUp, point, .right, count: 1)
+        case .middle:
+            post(.otherMouseDown, point, .center, count: 1)
+            post(.otherMouseUp, point, .center, count: 1)
+        case .left, .double, .commandClick:
+            let flags: CGEventFlags = tool == .commandClick ? .maskCommand : []
+            for count in 1...(tool == .double ? 2 : 1) {
+                post(.leftMouseDown, point, count: count, flags: flags)
+                post(.leftMouseUp, point, count: count, flags: flags)
+            }
+        case .move, .drag, .selectText: break
+        }
+    }
+
+    static func drag(from start: CGPoint, to end: CGPoint) {
+        post(.mouseMoved, start)
+        usleep(50_000)
+        post(.leftMouseDown, start, count: 1)
+        usleep(150_000) // apps ignore drags that start too fast
+        for step in 1...20 {
+            let t = CGFloat(step) / 20
+            post(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t), count: 1)
+            usleep(12_000)
+        }
+        usleep(200_000) // lets the drop target react
+        post(.leftMouseUp, end, count: 1)
+    }
+
+    static func scroll(_ pixels: CGFloat, in area: CGRect) {
+        if let pointer = CGEvent(source: nil)?.location, !area.contains(pointer) {
+            post(.mouseMoved, CGPoint(x: area.midX, y: area.midY))
+            usleep(20_000)
+        }
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(pixels), wheel2: 0, wheel3: 0)
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
+    }
+}

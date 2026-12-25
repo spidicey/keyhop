@@ -1,13 +1,13 @@
 import AppKit
 import ScreenCaptureKit
 
-enum ClickKind: String {
-    case left = "Left click", right = "Right click", double = "Double-click"
+struct AppWindow: Equatable {
+    let pid: pid_t
+    let frame: CGRect // global points, top-left origin
 }
 
 struct Target {
-    let pid: pid_t
-    let window: CGRect? // global points, top-left origin
+    let window: AppWindow?
     let screen: NSScreen
     let display: CGDirectDisplayID
 }
@@ -16,21 +16,45 @@ private func displayID(of screen: NSScreen) -> CGDirectDisplayID {
     (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
 }
 
-/// The front window and the display it is mostly on, or the display under the mouse if there is no window.
-func currentTarget() -> Target? {
-    let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+/// Ordinary windows of all apps, front to back.
+func openWindows() -> [AppWindow] {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-    let window = (list ?? []).lazy.compactMap { info -> CGRect? in
-        guard info[kCGWindowOwnerPID as String] as? pid_t == pid, info[kCGWindowLayer as String] as? Int == 0,
+    return (list ?? []).compactMap { info in
+        guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, info[kCGWindowLayer as String] as? Int == 0,
               let bounds = info[kCGWindowBounds as String] as? NSDictionary,
-              let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 50, rect.height > 50 else { return nil }
-        return rect
-    }.first
-    let point = window.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGEvent(source: nil)?.location ?? .zero
+              let frame = CGRect(dictionaryRepresentation: bounds), frame.width > 50, frame.height > 50 else { return nil }
+        return AppWindow(pid: pid, frame: frame)
+    }
+}
+
+func frontWindow() -> AppWindow? {
+    let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    return openWindows().first { $0.pid == pid }
+}
+
+/// `window` and the display it is mostly on, or the display under the mouse if there is no window.
+func makeTarget(for window: AppWindow?) -> Target? {
+    let point = window.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) } ?? CGEvent(source: nil)?.location ?? .zero
     let screens = NSScreen.screens
     guard let screen = screens.first(where: { CGDisplayBounds(displayID(of: $0)).contains(point) }) ?? screens.first
     else { return nil }
-    return Target(pid: pid, window: window, screen: screen, display: displayID(of: screen))
+    return Target(window: window, screen: screen, display: displayID(of: screen))
+}
+
+func bringToFront(_ window: AppWindow) {
+    let app = AXUIElementCreateApplication(window.pid)
+    AXUIElementSetMessagingTimeout(app, 0.5)
+    var value: CFTypeRef?
+    AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
+    let match = (value as? [AXUIElement])?.first { element in
+        var raw: CFTypeRef?, position = CGPoint.zero
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &raw) == .success,
+              let raw, CFGetTypeID(raw) == AXValueGetTypeID(), AXValueGetValue(raw as! AXValue, .cgPoint, &position)
+        else { return false }
+        return abs(position.x - window.frame.minX) < 2 && abs(position.y - window.frame.minY) < 2
+    }
+    if let match { AXUIElementPerformAction(match, kAXRaiseAction as CFString) }
+    AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
 }
 
 /// Captures `area` (global points) at one pixel per point, which is all detection needs.
@@ -83,25 +107,4 @@ func accessibilityBoxes(pid: pid_t, in area: CGRect) -> [CGRect] {
         if let children = values[3] as? [AXUIElement] { queue += children }
     }
     return boxes
-}
-
-func click(_ point: CGPoint, _ kind: ClickKind) {
-    let source = CGEventSource(stateID: .hidSystemState)
-    func post(_ type: CGEventType, _ button: CGMouseButton, count: Int64 = 0) {
-        let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button)
-        event?.setIntegerValueField(.mouseEventClickState, value: count)
-        event?.flags = [] // a Ctrl key that is still held would turn this into a right-click
-        event?.post(tap: .cghidEventTap)
-    }
-    post(.mouseMoved, .left)
-    switch kind {
-    case .right:
-        post(.rightMouseDown, .right, count: 1)
-        post(.rightMouseUp, .right, count: 1)
-    case .left, .double:
-        for count in 1...(kind == .double ? 2 : 1) {
-            post(.leftMouseDown, .left, count: Int64(count))
-            post(.leftMouseUp, .left, count: Int64(count))
-        }
-    }
 }
