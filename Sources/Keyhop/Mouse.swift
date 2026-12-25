@@ -1,4 +1,5 @@
 import AppKit
+import KeyhopCore
 
 /// The number is the key that selects the tool.
 enum Tool: Int, CaseIterable {
@@ -70,13 +71,17 @@ enum Mouse {
         post(.leftMouseUp, end, count: 1)
     }
 
+    /// Glides for about a third of a second, so the eye can follow the page.
     static func scroll(_ pixels: CGFloat, in area: CGRect) {
         if let pointer = CGEvent(source: nil)?.location, !area.contains(pointer) {
             post(.mouseMoved, CGPoint(x: area.midX, y: area.midY))
             usleep(20_000)
         }
-        let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(pixels), wheel2: 0, wheel3: 0)
-        event?.flags = []
-        event?.post(tap: .cghidEventTap)
+        for step in scrollSteps(total: Int(pixels), count: 40) {
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(step), wheel2: 0, wheel3: 0)
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
+            usleep(8_000) // about one frame at 120 Hz
+        }
     }
 }

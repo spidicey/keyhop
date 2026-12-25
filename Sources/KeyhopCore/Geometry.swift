@@ -7,6 +7,15 @@ public func targetPoint(in box: CGRect, at fraction: CGPoint) -> CGPoint {
             y: min(max(box.minY + box.height * fraction.y, box.minY + 3), box.maxY - 3))
 }
 
+/// Splits a scroll into small moves that start and end gently and add up to exactly `total`.
+public func scrollSteps(total: Int, count: Int) -> [Int] {
+    let positions = (0...count).map { step -> Int in
+        let t = Double(step) / Double(count)
+        return Int((Double(total) * t * t * (3 - 2 * t)).rounded())
+    }
+    return zip(positions.dropFirst(), positions).map { $0 - $1 }
+}
+
 /// The picked boxes plus every box crossed by the lines that join them, in path order.
 public func boxesAlong(_ picks: [CGRect], in boxes: [CGRect]) -> [CGRect] {
     let items = boxes.filter { box in !boxes.contains { $0 != box && box.contains($0) } } // no panels

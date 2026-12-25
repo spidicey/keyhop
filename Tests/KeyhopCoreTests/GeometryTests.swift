@@ -34,6 +34,18 @@ final class GeometryTests: XCTestCase {
         XCTAssertNil(nextWindow(from: current, toward: CGVector(dx: 0, dy: -1), in: windows))
     }
 
+    func testScrollStepsAddUpAndEaseInAndOut() {
+        for total in [263, -263, 5, 0] {
+            let steps = scrollSteps(total: total, count: 40)
+            XCTAssertEqual(steps.count, 40)
+            XCTAssertEqual(steps.reduce(0, +), total)
+            XCTAssertTrue(steps.allSatisfy { $0 * total >= 0 }, "never goes backwards")
+        }
+        let steps = scrollSteps(total: 600, count: 40)
+        XCTAssertGreaterThan(steps[20], steps[1] * 3)
+        XCTAssertGreaterThan(steps[20], steps[38] * 3)
+    }
+
     func testTargetPointStaysInsideTheBox() {
         let b = CGRect(x: 10, y: 10, width: 100, height: 20)
         XCTAssertEqual(targetPoint(in: b, at: CGPoint(x: 0.5, y: 0.5)), CGPoint(x: 60, y: 20))

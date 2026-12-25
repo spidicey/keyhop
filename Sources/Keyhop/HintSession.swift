@@ -24,6 +24,7 @@ final class HintSession {
     private var words: [CGRect] = [], phrases: [CGRect] = []
     /// Set after the pointer moved to a label: what it landed on. Keys then fine-tune the pointer or click.
     private var landed: CGRect?
+    private var scrolling = false
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
@@ -181,7 +182,8 @@ final class HintSession {
     /// Returns true if the key was for us and must not reach the app underneath.
     private func handle(_ event: CGEvent) -> Bool {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space { return true }
+        // Holding Space keeps scrolling, one glide after another.
+        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space || scrolling { return true }
         if Settings.hotkey.matches(event) { // otherwise a ⌘ or ⌥ shortcut would close the labels and reopen them
             let wantsLabels = landed != nil
             stop()
@@ -384,8 +386,12 @@ final class HintSession {
         view.hints = [] // they are about to be in the wrong place
         scan += 1
         let current = scan
-        Mouse.queue.async { Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if current == self.scan { self.refresh() } }
+        scrolling = true
+        Mouse.queue.async {
+            Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area)
+            DispatchQueue.main.async { self.scrolling = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if current == self.scan { self.refresh() } }
+        }
     }
 
     private func switchWindow(_ letter: String) {
