@@ -32,6 +32,7 @@ internal static class Smoke
     [STAThread]
     private static int Main(string[] args)
     {
+        args[0] = Path.GetFullPath(args[0]); // Windows will not start a program from a path with forward slashes
         shots = args[1];
         Directory.CreateDirectory(shots);
         Application.EnableVisualStyles();
