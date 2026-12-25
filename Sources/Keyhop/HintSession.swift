@@ -148,6 +148,14 @@ final class HintSession {
         showStatus()
     }
 
+    /// Steps through the layers of crowded labels, then back to all of them.
+    private func revealNext() {
+        guard view.partCount > 1 else { return showStatus("Nothing is hidden") }
+        let next = (view.part ?? -1) + 1
+        view.part = next < view.partCount ? next : nil
+        showStatus()
+    }
+
     private func showStatus(_ note: String? = nil) {
         let range = mode == .accessibility || !wholeScreen ? "Window" : "Screen"
         let count = view.picks.count
@@ -165,17 +173,18 @@ final class HintSession {
             }
         }
         view.marksPath = selection == .path && !tool.needsTwo
-        let line = [note, step, sticky ? "Sticky" : "", mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range]
+        let part = view.part.map { "Part \($0 + 1) of \(view.partCount)  ·  ` for the next" }
+        let line = [note, part, step, sticky ? "Sticky" : "", mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         view.actions = pickingSeveral ? Self.actions : []
         view.showTools = Settings.showKeys || showHelp
         view.status = line + (showHelp ? "\n" + Self.help : pickingSeveral ? "\n" + Self.pickingTips : Settings.showKeys ? "\n" + Self.tips : "")
     }
 
-    private static let tips = "↩  click at pointer     '  words or chunks     ⌃M  pick several     Space  scroll     Tab  window or screen     /  all keys"
+    private static let tips = "↩  click at pointer     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
-    private static let pickingTips = "'  words or chunks     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
+    private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
     private static let landedTips = """
     ↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across
     Any other key closes Keyhop
@@ -192,7 +201,8 @@ final class HintSession {
     Space  scroll down     ⇧Space  scroll up
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
-    '  words or chunks     Tab  window or screen     [  accessibility     ;  grid
+    '  words or chunks     `  show crowded labels one part at a time
+    Tab  window or screen     [  accessibility     ;  grid
     ⌫  undo     ↩  finish     Esc  cancel
     """
 
@@ -234,6 +244,7 @@ final class HintSession {
         case kVK_ANSI_LeftBracket: mode = mode == .accessibility ? .vision : .accessibility; refresh()
         case kVK_ANSI_Semicolon: mode = mode == .grid ? .vision : .grid; refresh()
         case kVK_ANSI_Quote: toggleWords()
+        case kVK_ANSI_Grave: revealNext()
         case kVK_ANSI_Slash: showHelp.toggle(); showStatus()
         case kVK_Space: scroll(up: shift)
         case kVK_LeftArrow: view.fraction = CGPoint(x: 0, y: 0.5)

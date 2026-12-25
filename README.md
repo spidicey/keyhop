@@ -69,6 +69,7 @@ To click where the pointer already is, press the shortcut and then `Enter`.
 | `Shift+Q`, `Shift+E` | Cycle through overlapping windows |
 | `Shift+Z` | Window behind this one |
 | `'` | Label every word, or chunks of words |
+| `` ` `` | Show crowded labels one part at a time, so none hides another or your text |
 | `Tab` | Front window or whole screen |
 | `[` | Accessibility mode: controls reported by the app |
 | `;` | Grid mode: evenly spaced labels |

@@ -82,6 +82,31 @@ public func labelFrames(for boxes: [CGRect], sizes: [CGSize], in bounds: CGRect)
     return placed
 }
 
+/// Splits crowded labels into layers to show one at a time. In a layer every label sits left of its item (or above it
+/// at the screen's edge) and hides no other label or item of that layer.
+public func labelLayers(for boxes: [CGRect], sizes: [CGSize], in bounds: CGRect) -> [(layer: Int, frame: CGRect)] {
+    let isPanel = boxes.map { box in boxes.contains { $0 != box && box.contains($0) } }
+    var members: [[Int]] = [], result: [(layer: Int, frame: CGRect)] = []
+    for i in boxes.indices {
+        let box = boxes[i], size = sizes[i]
+        var origin = CGPoint(x: box.minX - size.width - 2, y: box.midY - size.height / 2)
+        if origin.x < bounds.minX { origin = CGPoint(x: box.minX, y: box.minY - size.height - 1) }
+        if origin.y < bounds.minY { origin.y = min(box.maxY + 1, bounds.maxY - size.height) }
+        let frame = CGRect(x: max(bounds.minX, min(origin.x, bounds.maxX - size.width)),
+                           y: max(bounds.minY, min(origin.y, bounds.maxY - size.height)), width: size.width, height: size.height)
+        let layer = members.firstIndex { layer in
+            !layer.contains { j in
+                frame.intersects(result[j].frame) || (!isPanel[j] && frame.intersects(boxes[j]))
+                    || (!isPanel[i] && result[j].frame.intersects(box))
+            }
+        } ?? members.count
+        if layer == members.count { members.append([]) }
+        members[layer].append(i)
+        result.append((layer, frame))
+    }
+    return result
+}
+
 /// The word after or before `current` in a phrase, stopping at its ends. Starting from the whole phrase gives its first or last word.
 public func nextWord(from current: CGRect, forward: Bool, in phrase: CGRect, words: [CGRect]) -> CGRect {
     let inside = words.filter { $0 != phrase && phrase.contains($0) }.sorted { $0.minX < $1.minX }

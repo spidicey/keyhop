@@ -34,4 +34,20 @@ final class DetectTests: XCTestCase {
         XCTAssertTrue(boxes.contains { abs($0.midX - 28) < 2 })
         XCTAssertTrue(boxes.contains { abs($0.midX - 107.5) < 2 })
     }
+
+    func testIgnoresTheTextCursorButKeepsBracketsAndDotMenus() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        context.setFillColor(gray: 0, alpha: 1)
+        context.fill(CGRect(x: 20, y: 60, width: 2, height: 16)) // text cursor on its own
+        for y in [60, 66, 72] { context.fill(CGRect(x: 60, y: y, width: 3, height: 3)) } // vertical "more" icon
+        context.fill(CGRect(x: 100, y: 61, width: 30, height: 10)) // a word...
+        context.fill(CGRect(x: 133, y: 58, width: 3, height: 15)) // ...and its bracket
+        let boxes = detectBoxes(in: try XCTUnwrap(context.makeImage()), size: CGSize(width: 200, height: 100))
+        XCTAssertFalse(boxes.contains { $0.midX < 40 }, "cursor")
+        XCTAssertTrue(boxes.contains { abs($0.midX - 61.5) < 2 }, "dots")
+        XCTAssertTrue(boxes.contains { $0.minX > 130 }, "bracket")
+    }
 }

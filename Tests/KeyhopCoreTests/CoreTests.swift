@@ -34,6 +34,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(mergeBoxes([button, textInButton, neighbour]), [neighbour, textInButton])
     }
 
+    func testMergeKeepsTinyWordsThatSitCloseTogether() {
+        let i = CGRect(x: 0, y: 0, width: 5, height: 10), a = CGRect(x: 8, y: 3, width: 6, height: 7)
+        XCTAssertEqual(mergeBoxes([i, a]).count, 2)
+    }
+
     func testMergeKeepsItemsInsideABigPanel() {
         let panel = CGRect(x: 0, y: 0, width: 400, height: 300)
         let item = CGRect(x: 10, y: 10, width: 60, height: 14)

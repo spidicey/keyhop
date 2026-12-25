@@ -28,7 +28,7 @@ public func mergeBoxes(_ boxes: [CGRect]) -> [CGRect] {
     var kept: [CGRect] = []
     for box in boxes.sorted(by: { $0.width * $0.height < $1.width * $1.height }) {
         let duplicate = kept.contains {
-            abs($0.midX - box.midX) < 10 && abs($0.midY - box.midY) < 8
+            $0.intersects(box) && abs($0.midX - box.midX) < 10 && abs($0.midY - box.midY) < 8
         }
         if !duplicate { kept.append(box) }
     }

@@ -9,6 +9,9 @@ struct Hint {
 /// Draws the labels. Never takes focus or mouse clicks.
 final class OverlayView: NSView {
     var hints: [Hint] = [] { didSet { placeTags() } }
+    /// Show only this layer of crowded labels, so nothing in it is hidden. Nil shows them all.
+    var part: Int? { didSet { needsDisplay = true } }
+    private(set) var partCount = 1
     /// Puts labels in the middle of their box, for the grid.
     var centred = false
     var typed = "" { didSet { needsDisplay = true } }
@@ -29,6 +32,8 @@ final class OverlayView: NSView {
     private struct Tag {
         let hint: Hint
         let frame: CGRect
+        let layer: Int
+        let layerFrame: CGRect
         let colour: NSColor
     }
     private var tags: [Tag] = []
@@ -63,9 +68,13 @@ final class OverlayView: NSView {
         let frames = centred
             ? zip(boxes, sizes).map { CGRect(x: $0.midX - $1.width / 2, y: $0.midY - $1.height / 2, width: $1.width, height: $1.height) }
             : labelFrames(for: boxes, sizes: sizes, in: bounds)
+        part = nil
+        let layers = centred ? frames.map { (layer: 0, frame: $0) } : labelLayers(for: boxes, sizes: sizes, in: bounds)
+        partCount = (layers.map(\.layer).max() ?? 0) + 1
         let top = boxes.map(\.midY).min() ?? 0, bottom = boxes.map(\.midY).max() ?? 0
         tags = hints.indices.map { i in
-            Tag(hint: hints[i], frame: frames[i], colour: Self.colour(at: (boxes[i].midY - top) / max(bottom - top, 1)))
+            Tag(hint: hints[i], frame: frames[i], layer: layers[i].layer, layerFrame: layers[i].frame,
+                colour: Self.colour(at: (boxes[i].midY - top) / max(bottom - top, 1)))
         }
     }
 
@@ -81,9 +90,12 @@ final class OverlayView: NSView {
         }
         for tag in tags {
             let isChosen = chosen.contains(tag.hint.box)
-            guard isChosen || tag.hint.label.hasPrefix(typed) else { continue }
+            let isInLayer = tag.layer == part
+            // A typed letter brings back matches from every layer.
+            guard isChosen || tag.hint.label.hasPrefix(typed) && (part == nil || isInLayer || !typed.isEmpty) else { continue }
+            let frame = isInLayer ? tag.layerFrame : tag.frame
             let box = local(tag.hint.box)
-            if !typed.isEmpty, !isChosen {
+            if !typed.isEmpty || isInLayer, !isChosen {
                 tag.colour.setStroke()
                 let outline = NSBezierPath(roundedRect: box.insetBy(dx: -1.5, dy: -1.5), xRadius: 3, yRadius: 3)
                 outline.lineWidth = 2
@@ -95,7 +107,7 @@ final class OverlayView: NSView {
                 NSBezierPath(ovalIn: CGRect(x: point.x - 2.5, y: point.y - 2.5, width: 5, height: 5)).fill()
             }
 
-            let shape = NSBezierPath(roundedRect: tag.frame.insetBy(dx: 0.5, dy: 0.5), xRadius: 3.5, yRadius: 3.5)
+            let shape = NSBezierPath(roundedRect: frame.insetBy(dx: 0.5, dy: 0.5), xRadius: 3.5, yRadius: 3.5)
             (isChosen ? NSColor.white : tag.colour).setFill()
             shape.fill()
             (isChosen ? tag.colour : NSColor.white.withAlphaComponent(0.75)).setStroke()
@@ -105,7 +117,7 @@ final class OverlayView: NSView {
                 text.addAttribute(.foregroundColor, value: NSColor.white.withAlphaComponent(0.5),
                                   range: NSRange(location: 0, length: typed.count))
             }
-            text.draw(at: CGPoint(x: tag.frame.minX + Self.padding, y: tag.frame.minY + 1))
+            text.draw(at: CGPoint(x: frame.minX + Self.padding, y: frame.minY + 1))
         }
         guard !status.isEmpty else { return }
         let text = toolBar()

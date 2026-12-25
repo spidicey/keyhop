@@ -73,6 +73,26 @@ final class LabelTests: XCTestCase {
         XCTAssertEqual(nextWord(from: phrase, forward: true, in: phrase, words: [phrase]), phrase)
     }
 
+    func testLayersNeverHideTheirOwnItemsOrLabels() {
+        // Three tight lines of two-letter words.
+        let boxes = (0..<3).flatMap { line in (0..<12).map { word(40 + CGFloat($0) * 17, 40 + CGFloat(line) * 16, width: 14, height: 11) } }
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 200)
+        let layers = labelLayers(for: boxes, sizes: boxes.map { _ in CGSize(width: 22, height: 15) }, in: bounds)
+        XCTAssertEqual(layers.count, boxes.count)
+        let count = layers.map(\.layer).max()! + 1
+        XCTAssertGreaterThan(count, 1)
+        XCTAssertLessThan(count, 9)
+        for (i, a) in layers.enumerated() {
+            XCTAssertTrue(bounds.contains(a.frame))
+            for (j, b) in layers.enumerated() where a.layer == b.layer {
+                XCTAssertFalse(a.frame.intersects(boxes[j]), "label \(i) hides item \(j)")
+                if i != j { XCTAssertFalse(a.frame.intersects(b.frame), "labels \(i) and \(j) overlap") }
+            }
+        }
+        let roomy = [word(50, 20), word(200, 20), word(50, 80)]
+        XCTAssertEqual(labelLayers(for: roomy, sizes: roomy.map { _ in CGSize(width: 22, height: 15) }, in: bounds).map(\.layer), [0, 0, 0])
+    }
+
     func testCrowdedLabelsStillGetASpotOnScreen() {
         let bounds = CGRect(x: 0, y: 0, width: 30, height: 10)
         let frames = labelFrames(for: [word(0)], sizes: [CGSize(width: 18, height: 10)], in: bounds)
