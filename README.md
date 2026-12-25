@@ -14,7 +14,7 @@ Open `tutorial/index.html` in a browser for eight short exercises that tick them
 
 ## Keys
 
-Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, choose a tool if you want something other than a left click, then type a label. Press `/` to see these keys on screen.
+Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, choose a tool if you want something other than a left click, then type a label. The tools and their numbers stay on screen while the labels are up; press `/` for the rest of the keys.
 
 | Tool | |
 |---|---|

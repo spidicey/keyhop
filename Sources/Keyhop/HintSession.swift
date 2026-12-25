@@ -15,7 +15,7 @@ final class HintSession {
     private var target: Target?
     private var mode = Mode.vision
     private var wholeScreen = false
-    private var tool = Tool.left
+    private var tool = Tool.left { didSet { view.tool = tool } }
     private var selection = Selection.single
     private var sticky = false
     private var showHelp = false
@@ -95,6 +95,7 @@ final class HintSession {
                 view.status = "Keyhop needs Screen Recording permission, then a restart.   [ accessibility   ; grid   Esc cancel"
                 return
             }
+            showStatus()
             Task.detached(priority: .userInitiated) {
                 let result: Result<[CGRect], Error>
                 do {
@@ -121,13 +122,14 @@ final class HintSession {
     private func showStatus(_ note: String? = nil) {
         let range = mode == .accessibility || !wholeScreen ? "Window" : "Screen"
         let step = tool.needsTwo ? (view.picks.isEmpty ? "pick start" : "pick end") : selection.rawValue
-        let line = [note, tool.name, step, sticky ? "Sticky" : "", mode.rawValue, range, "/ for keys"]
+        let line = [note, step, sticky ? "Sticky" : "", mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        view.status = showHelp ? Self.help + "\n\n" + line : line
+        view.status = line + "\n" + (showHelp ? Self.help : Self.tips)
     }
 
-    private static let help = Tool.allCases.map { "\($0.rawValue)  \($0.name)" }.joined(separator: "\n") + """
+    private static let tips = "Space  scroll     Tab  window or screen     ⌃M  many labels     /  all keys     Esc  cancel"
 
+    private static let help = """
 
     ⌃D  two labels     ⌃M  many labels     ⌃P  every label along a path
     ⌃S  keep labels up after a click

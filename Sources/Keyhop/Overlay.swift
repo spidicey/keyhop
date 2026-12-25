@@ -10,6 +10,7 @@ struct Hint {
 final class OverlayView: NSView {
     var hints: [Hint] = [] { didSet { needsDisplay = true } }
     var typed = "" { didSet { needsDisplay = true } }
+    var tool = Tool.left { didSet { needsDisplay = true } }
     var status = "" { didSet { needsDisplay = true } }
     var picks: [CGRect] = [] { didSet { needsDisplay = true } }
     var fraction = OverlayView.centre { didSet { needsDisplay = true } }
@@ -43,11 +44,43 @@ final class OverlayView: NSView {
                     fill: NSColor(red: 1, green: 0.84, blue: 0.25, alpha: 0.95))
         }
         guard !status.isEmpty else { return }
-        let text = NSAttributedString(string: status, attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white,
-        ])
-        drawTag(text, at: CGPoint(x: (bounds.width - text.size().width) / 2, y: bounds.height - 40 - text.size().height), padding: 10,
-                fill: NSColor.black.withAlphaComponent(0.85))
+        let text = toolBar()
+        let size = text.size()
+        let bottom = CGRect(x: (bounds.width - size.width) / 2 - 10, y: bounds.height - 50 - size.height,
+                            width: size.width + 20, height: size.height + 10)
+        var top = bottom
+        top.origin.y = 40
+        // Go wherever fewer labels would be hidden.
+        func hidden(_ frame: CGRect) -> Int {
+            hints.filter { $0.box.offsetBy(dx: -origin.x, dy: -origin.y).intersects(frame) }.count
+        }
+        drawTag(text, at: (hidden(top) < hidden(bottom) ? top : bottom).origin, padding: 10,
+                fill: NSColor.black.withAlphaComponent(0.88))
+    }
+
+    /// Every tool with its number, the chosen one highlighted, above the status line.
+    private func toolBar() -> NSAttributedString {
+        let yellow = NSColor(red: 1, green: 0.84, blue: 0.25, alpha: 1)
+        let text = NSMutableAttributedString()
+        func add(_ string: String, _ colour: NSColor, _ weight: NSFont.Weight, on background: NSColor = .clear) {
+            text.append(NSAttributedString(string: string, attributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: weight), .foregroundColor: colour, .backgroundColor: background,
+            ]))
+        }
+        for item in Tool.allCases {
+            if item == tool {
+                add(" \(item.rawValue) \(item.name) ", .black, .bold, on: yellow)
+            } else {
+                add(" \(item.rawValue)", yellow, .bold)
+                add(" \(item.name) ", .white, .regular)
+            }
+            add("  ", .white, .regular)
+        }
+        add("\n" + status, .white, .medium)
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 5
+        text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
+        return text
     }
 
     private func drawTag(_ text: NSAttributedString, at point: CGPoint, padding: CGFloat, fill: NSColor) {
