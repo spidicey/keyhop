@@ -67,6 +67,7 @@ dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;
 <div><h3>No labels appear</h3><p>Check that the Keyhop icon is in the menu bar. Then check that Keyhop is on in System Settings, Privacy &amp; Security, under both Accessibility and Screen Recording.</p></div>
 <div><h3>Labels vanish before I finish</h3><p>Any real mouse click closes them, and so does a shortcut with Command or Option. Press Ctrl and Enter again.</p></div>
 <div><h3>The thing I want has no label</h3><p>Press <kbd>[</kbd> to use the controls the app reports, or <kbd>;</kbd> for an even grid over everything.</p></div>
+<div><h3>I want one word, not the sentence</h3><p>Press <kbd>'</kbd> to give every word its own label. Press it again to go back.</p></div>
 <div><h3>Too many labels</h3><p>Stay on the front window instead of the whole screen. <kbd>Tab</kbd> switches between them.</p></div>
 </div></div></div>
 <script>{
@@ -105,6 +106,6 @@ $('gauge').onclick=e=>{const r=$('gauge').getBoundingClientRect(),f=(e.clientX-r
 $('reset').onclick=()=>{done=[];box.style.transform='';$('list').scrollTop=0;for(const b of boxes)b.checked=false;$('gauge').firstChild.style.width=0;getSelection().removeAllRanges();show()};
 const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer (where Keyhop starts)'],['Enter','Click where the pointer is'],['8','⌘-click']],
 'Picking':[['Ctrl D','Click two labels'],['Ctrl M','Pick several, then Enter to click'],['Ctrl P','Pick everything along a path'],['⌘ C','Copy the text of the picks'],['⌘ X','Cut the text of the picks'],['Ctrl S','Keep labels up after each click'],['← ↑ ↓ →','Aim at an edge'],['Shift 1–9','Aim part-way across'],['Shift 0','Aim at the centre again'],['Shift ← →','After 7: word by word'],['⌫','Undo a letter or a pick'],['Esc','Cancel']],
-'Getting around':[['Space','Scroll down'],['Shift Space','Scroll up'],['Shift W','Window above'],['Shift A','Window to the left'],['Shift S','Window below'],['Shift D','Window to the right'],['Shift Q','Previous overlapping window'],['Shift E','Next overlapping window'],['Shift Z','Window behind this one'],['Tab','Front window or whole screen'],['[','Controls the app reports'],[';','Even grid']]};
+'Getting around':[['Space','Scroll down'],['Shift Space','Scroll up'],['Shift W','Window above'],['Shift A','Window to the left'],['Shift S','Window below'],['Shift D','Window to the right'],['Shift Q','Previous overlapping window'],['Shift E','Next overlapping window'],['Shift Z','Window behind this one'],["'",'Label every word, or chunks'],['Tab','Front window or whole screen'],['[','Controls the app reports'],[';','Even grid']]};
 $('keys').innerHTML=Object.entries(K).map(([h,r])=>`<div><h3>${h}</h3><dl>${r.map(([a,b])=>`<div><dt>${k(a)}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('');
 show()}</script></body></html>

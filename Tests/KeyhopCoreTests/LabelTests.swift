@@ -12,6 +12,26 @@ final class LabelTests: XCTestCase {
         XCTAssertEqual(groupWords(words), [CGRect(x: 0, y: 0, width: 132, height: 10)])
     }
 
+    func testPunctuationJoinsItsWordButWordsStayApart() {
+        // main() in code: brackets are a little taller than the text at both ends.
+        let main = word(0, 1, width: 33, height: 12), open = word(34, 0, width: 5, height: 14), close = word(41, 0, width: 6, height: 14)
+        XCTAssertEqual(joinPunctuation([main, open, close]), [CGRect(x: 0, y: 0, width: 47, height: 14)])
+        // print( has a letter with a tail; "total" can come out as two overlapping pieces.
+        XCTAssertEqual(joinPunctuation([word(0, 1, width: 40, height: 14), word(41, 0, width: 5, height: 14)]).count, 1)
+        XCTAssertEqual(joinPunctuation([word(0, height: 12), word(29, width: 9, height: 12)]).count, 1)
+        // A quote mark sits high, a comma sits low.
+        XCTAssertEqual(joinPunctuation([word(0, 0, width: 6, height: 5), word(7, 0, height: 12)]).count, 1)
+        XCTAssertEqual(joinPunctuation([word(0, 0, height: 12), word(31, 9, width: 5, height: 5)]).count, 1)
+        let comma = [word(0, 0, height: 12), word(30, 9, width: 5, height: 5), word(37, 0, height: 12)]
+        XCTAssertEqual(joinPunctuation(comma).count, 2, "the word after a comma")
+        // "I am a dog": tightly spaced words, some a single letter.
+        let sentence = [word(0, 0, width: 5, height: 11), word(7, 3, width: 18, height: 8), word(27, 3, width: 7, height: 8),
+                        word(36, 0, width: 20, height: 14)]
+        XCTAssertEqual(joinPunctuation(sentence), sentence)
+        XCTAssertEqual(joinPunctuation([word(0, 1, height: 12), word(40, 0, width: 5, height: 14)]).count, 2, "far apart")
+        XCTAssertEqual(joinPunctuation([word(0, 1, height: 12), word(31, 20, width: 5, height: 14)]).count, 2, "next line")
+    }
+
     func testSeparateThingsStaySeparate() {
         XCTAssertEqual(groupWords([word(0), word(0, 14)]).count, 2, "lines")
         XCTAssertEqual(groupWords([word(0), word(42)]).count, 2, "menu items")

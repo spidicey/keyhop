@@ -44,11 +44,11 @@ Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then 
 | `2`, `3`, `4`, `8` | Right-click, double-click, middle-click or Command-click them |
 | `Cmd+C` | Copy their text, one item per line |
 | `Cmd+X` | Cut their text, where the app allows editing |
-| `6` | Label single words instead of phrases, or back |
+| `'` or `6` | Label single words instead of chunks, or back |
 
 Copying uses the app's own text where it can. Otherwise Keyhop reads the text from the screen and says so.
 
-Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label, except with `6`. To reach a link inside a sentence, move the pointer to the sentence and step to the link with `Shift` + right arrow, or press `[`.
+Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label. Press `'` to give every word its own label, for example to reach a link inside a sentence, and again to go back. Settings has a choice for which one to start with.
 
 **After Move pointer (`7`)** the pointer sits on the item and you can adjust it before clicking:
 
@@ -68,6 +68,7 @@ To click where the pointer already is, press the shortcut and then `Enter`.
 | `Shift+W/A/S/D` | Window above, left, below, right |
 | `Shift+Q`, `Shift+E` | Cycle through overlapping windows |
 | `Shift+Z` | Window behind this one |
+| `'` | Label every word, or chunks of words |
 | `Tab` | Front window or whole screen |
 | `[` | Accessibility mode: controls reported by the app |
 | `;` | Grid mode: evenly spaced labels |

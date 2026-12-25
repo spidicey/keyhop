@@ -50,6 +50,7 @@ enum Settings {
     static var letters: String { cleanLetters(store.string(forKey: "letters") ?? "") }
     static var showKeys: Bool { store.bool(forKey: "showKeys") }
     static var tool: Tool { Tool(rawValue: store.integer(forKey: "tool")) ?? .move }
+    static var everyWord: Bool { store.bool(forKey: "everyWord") }
     static var wholeScreen: Bool { store.bool(forKey: "wholeScreen") }
     static var mode: HintSession.Mode { HintSession.Mode(rawValue: store.string(forKey: "mode") ?? "") ?? .vision }
 

@@ -66,3 +66,36 @@ public func groupWords(_ boxes: [CGRect]) -> [CGRect] {
     }
     return groups + others
 }
+
+/// Joins brackets, quotes and commas to the word they touch, so `main()` is one item.
+/// Goes by shape, because the gap inside `main()` can be as wide as the gap between two words.
+public func joinPunctuation(_ boxes: [CGRect]) -> [CGRect] {
+    func isMark(_ mark: CGRect, beside text: CGRect) -> Bool {
+        // Rises above the text and reaches its bottom. The height check keeps out a capital "I" beside small letters.
+        let bracket = mark.width <= mark.height * 0.7 && mark.minY < text.minY && mark.maxY > text.maxY - 2
+            && text.height >= mark.height * 0.8
+        return bracket || mark.maxY < text.midY || mark.minY > text.midY
+    }
+    // `text` is the item's latest piece that is not a mark; `last` is its latest piece of any kind.
+    var items: [(whole: CGRect, text: CGRect, last: CGRect)] = [], others: [CGRect] = []
+    for box in boxes.sorted(by: { $0.minX < $1.minX }) {
+        if box.height > 32 || boxes.contains(where: { $0 != box && box.contains($0) }) {
+            others.append(box)
+            continue
+        }
+        var joined = false
+        for i in items.indices where !joined {
+            let item = items[i], gap = box.minX - item.last.maxX
+            guard gap >= -3, gap <= 2, item.whole.minY - 2 <= box.maxY, box.minY <= item.whole.maxY + 2 else { continue }
+            if gap < 0 || isMark(box, beside: item.text) { // overlapping pieces are always one word
+                items[i] = (item.whole.union(box), item.text, box)
+                joined = true
+            } else if gap <= 1, isMark(item.last, beside: box) { // stricter: a space often follows a comma
+                items[i] = (item.whole.union(box), box, box)
+                joined = true
+            }
+        }
+        if !joined { items.append((box, box, box)) }
+    }
+    return items.map(\.whole) + others
+}

@@ -18,7 +18,7 @@ final class HintSession {
     private var tool = Tool.left { didSet { view.tool = tool } }
     private var selection = Selection.single
     private var sticky = false
-    private var everyWord = false // while picking several: label single words
+    private var everyWord = false // label single words instead of chunks
     /// Many labels or a path: pick first, then choose what to do with the picks.
     private var pickingSeveral: Bool { selection == .multi || selection == .path }
     private var showHelp = false
@@ -43,7 +43,7 @@ final class HintSession {
         wholeScreen = Settings.wholeScreen || target.window == nil
         tool = Settings.tool
         selection = .single
-        everyWord = false
+        everyWord = Settings.everyWord
         sticky = false
         showHelp = false
         overlapping = []
@@ -112,7 +112,7 @@ final class HintSession {
                 do {
                     let image = try await capture(area, on: target.display)
                     let found = detectBoxes(in: image, size: area.size).map { $0.offsetBy(dx: area.minX, dy: area.minY) }
-                    result = .success((mergeBoxes(found), mergeBoxes(groupWords(found))))
+                    result = .success((mergeBoxes(joinPunctuation(found)), mergeBoxes(groupWords(found))))
                 } catch { result = .failure(error) }
                 await MainActor.run {
                     guard current == self.scan else { return }
@@ -134,10 +134,18 @@ final class HintSession {
 
     /// Selecting text needs a label on every word; everything else reads better with fewer.
     private func label() {
-        let boxes = tool == .selectText || (pickingSeveral && everyWord) ? words : phrases
+        let boxes = usesWords ? words : phrases
         view.typed = ""
         view.centred = mode == .grid
         view.hints = zip(makeLabels(boxes.count, letters: Settings.letters), boxes).map { Hint(label: $0, box: $1) }
+    }
+
+    private var usesWords: Bool { everyWord || tool == .selectText }
+
+    private func toggleWords() {
+        everyWord.toggle()
+        if !view.hints.isEmpty { label() }
+        showStatus()
     }
 
     private func showStatus(_ note: String? = nil) {
@@ -157,17 +165,17 @@ final class HintSession {
             }
         }
         view.marksPath = selection == .path && !tool.needsTwo
-        let line = [note, step, sticky ? "Sticky" : "", mode.rawValue, range]
+        let line = [note, step, sticky ? "Sticky" : "", mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         view.actions = pickingSeveral ? Self.actions : []
         view.showTools = Settings.showKeys || showHelp
         view.status = line + (showHelp ? "\n" + Self.help : pickingSeveral ? "\n" + Self.pickingTips : Settings.showKeys ? "\n" + Self.tips : "")
     }
 
-    private static let tips = "↩  click at pointer     ⌃M  pick several     ← →  start or end     Space  scroll     Tab  window or screen     /  all keys"
+    private static let tips = "↩  click at pointer     '  words or chunks     ⌃M  pick several     Space  scroll     Tab  window or screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
-    private static let pickingTips = "6  single words or phrases     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
+    private static let pickingTips = "'  words or chunks     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
     private static let landedTips = """
     ↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across
     Any other key closes Keyhop
@@ -184,7 +192,7 @@ final class HintSession {
     Space  scroll down     ⇧Space  scroll up
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
-    Tab  window or screen     [  accessibility     ;  grid
+    '  words or chunks     Tab  window or screen     [  accessibility     ;  grid
     ⌫  undo     ↩  finish     Esc  cancel
     """
 
@@ -225,6 +233,7 @@ final class HintSession {
         case kVK_Tab: if target?.window != nil { wholeScreen.toggle(); refresh() }
         case kVK_ANSI_LeftBracket: mode = mode == .accessibility ? .vision : .accessibility; refresh()
         case kVK_ANSI_Semicolon: mode = mode == .grid ? .vision : .grid; refresh()
+        case kVK_ANSI_Quote: toggleWords()
         case kVK_ANSI_Slash: showHelp.toggle(); showStatus()
         case kVK_Space: scroll(up: shift)
         case kVK_LeftArrow: view.fraction = CGPoint(x: 0, y: 0.5)
@@ -240,18 +249,16 @@ final class HintSession {
                     view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
                 } else if let picked = Tool(rawValue: digit), pickingSeveral {
                     if picked == .selectText {
-                        everyWord.toggle()
-                        if !view.hints.isEmpty { label() }
-                        showStatus()
+                        toggleWords()
                     } else if !picked.needsTwo, picked != .move, !view.picks.isEmpty {
                         tool = picked
                         act()
                     }
                 } else if let picked = Tool(rawValue: digit) {
-                    let relabel = (picked == .selectText) != (tool == .selectText) && words != phrases && !view.hints.isEmpty
+                    let usedWords = usesWords
                     tool = picked
                     view.picks = []
-                    if relabel { label() }
+                    if usesWords != usedWords, !view.hints.isEmpty { label() }
                     showStatus()
                 }
             } else if shift {
@@ -334,7 +341,6 @@ final class HintSession {
         selection = selection == new ? .single : new
         // Moving the pointer or dragging makes no sense for several items, so they start with a click.
         tool = selection == .single ? Settings.tool : .left
-        everyWord = false
         view.picks = []
         if !view.hints.isEmpty { label() }
         showStatus()

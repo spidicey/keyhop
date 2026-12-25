@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("letters") private var letters = defaultLetters
     @AppStorage("showKeys") private var showKeys = true
     @AppStorage("tool") private var tool = Tool.move.rawValue
+    @AppStorage("everyWord") private var everyWord = false
     @AppStorage("wholeScreen") private var wholeScreen = false
     @AppStorage("mode") private var mode = HintSession.Mode.vision.rawValue
     @State private var hotkey = Settings.hotkey
@@ -41,6 +42,10 @@ struct SettingsView: View {
                     Text("Front window").tag(false)
                     Text("Whole screen").tag(true)
                 }
+                Picker("Label text by", selection: $everyWord) {
+                    Text("Chunk of words").tag(false)
+                    Text("Single word").tag(true)
+                }
                 Picker("Find items by", selection: $mode) {
                     Text("Reading the screen").tag(HintSession.Mode.vision.rawValue)
                     Text("Asking the app").tag(HintSession.Mode.accessibility.rawValue)
@@ -64,7 +69,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 680)
+        .frame(width: 460, height: 720)
         .onReceive(tick) { _ in
             canControl = AXIsProcessTrusted()
             canSee = CGPreflightScreenCaptureAccess()
