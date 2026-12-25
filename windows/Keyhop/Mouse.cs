@@ -129,6 +129,8 @@ namespace Keyhop
             Button(LeftUp);
         }
 
+        public static void Press(int vk) => Send(Key(vk, true), Key(vk, false));
+
         public static void Press(int modifier, int vk) => Send(Key(modifier, true), Key(vk, true), Key(vk, false), Key(modifier, false));
 
         /// <summary>Glides for about a third of a second. Whole wheel notches, because older apps ignore smaller ones.</summary>

@@ -79,7 +79,10 @@ namespace Keyhop
             }
         }
 
-        public void Show(Target on) { target = on; shown = true; Redraw(); }
+        /// <summary>The screen to draw on. Set it before the labels.</summary>
+        public Target Target { get => target; set => target = value; }
+
+        public void Show() { shown = true; Redraw(); }
 
         /// <summary>Takes it off the screen at once, and waits until Windows has drawn that.</summary>
         public void Hide(bool wait = false)

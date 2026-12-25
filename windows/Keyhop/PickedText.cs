@@ -46,6 +46,34 @@ namespace Keyhop
             return (cut ? "Cut " : "Copied ") + count + (boxes.Count == 1 ? " item" : " items");
         }
 
+        public enum Edit { Select, Replace, Delete }
+
+        /// <summary>Selects one item's text, then leaves it selected, pastes over it or deletes it. Runs on the mouse thread.
+        /// Returns a message if it could not.</summary>
+        public static string Change(Rect box, Edit edit, Target target)
+        {
+            var place = PlaceOf(At(target.ToScreen(box.Centre)));
+            if (place == Place.Control) return "This isn't text that can be selected";
+            var ends = Geometry.TextSelection(box, box);
+            Mouse.SelectText(target.ToScreen(ends.Start), target.ToScreen(ends.End));
+            Thread.Sleep(50);
+            if (edit == Edit.Select) return null;
+            // Without a selection these would hit the wrong text, so be sure there is one.
+            if (place != Place.Text && SelectedText() == null) return "Nothing was changed: this app doesn't show Keyhop what is selected";
+            if (edit == Edit.Replace) Mouse.Press(Native.VK_CONTROL, 'V'); else Mouse.Press(Native.VK_DELETE);
+            return null;
+        }
+
+        /// <summary>Clicks at a point and pastes there. Runs on the mouse thread. Returns a message if it could not.</summary>
+        public static string Paste(Point at)
+        {
+            if (PlaceOf(At(at)) == Place.Control) return "There is nowhere to paste here";
+            Mouse.Use(Tool.Left, at);
+            Thread.Sleep(100);
+            Mouse.Press(Native.VK_CONTROL, 'V');
+            return null;
+        }
+
         private static string ReadClipboard()
         {
             for (var tries = 0; tries < 10; tries++)

@@ -1,0 +1,36 @@
+name: Windows
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the logic
+        run: dotnet test windows/Keyhop.Tests
+      - name: Build
+        run: |
+          dotnet build windows/Keyhop -c Release
+          dotnet build windows/Keyhop.Smoke -c Release
+      - name: Use a normal screen size
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Drive the real app
+        run: |
+          & windows/Keyhop.Smoke/bin/Release/net48/Keyhop.Smoke.exe windows/Keyhop/bin/Release/net48/Keyhop.exe shots | Out-Host
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keyhop
+          path: windows/Keyhop/bin/Release/net48/Keyhop.exe
