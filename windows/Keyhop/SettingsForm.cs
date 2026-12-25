@@ -23,6 +23,7 @@ namespace Keyhop
             this.register = register;
             Text = "Keyhop Settings";
             Font = SystemFonts.MessageBoxFont;
+            AutoScaleDimensions = new SizeF(96, 96); // the sizes below are for 100% scaling
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
