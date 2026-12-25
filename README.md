@@ -8,7 +8,7 @@
 
 **Click, drag, select and scroll on your Mac without touching the mouse.**
 
-[Download](../../releases/latest) · [Quick start](#quick-start) · [All the keys](#all-the-keys) · [Build it](#build-it-yourself)
+[Download](../../releases/latest) · [Quick start](#quick-start) · [Windows](#windows-preview) · [All the keys](#all-the-keys) · [Build it](#build-it-yourself)
 </div>
 
 ![A mail window where every item has a small lettered label beside it, with a bar of numbered tools below](docs/images/labels.png)
@@ -131,9 +131,22 @@ Copying uses the app's own text where it can. Otherwise Keyhop reads the text fr
 | <kbd>Shift</kbd> + <kbd>Z</kbd> | Window behind this one |
 | <kbd>Backspace</kbd>, <kbd>Esc</kbd> | Undo, cancel |
 
+## Windows preview
+
+There is an early version for Windows 10 and 11. It is a single `Keyhop.exe` with nothing to install: get it from the [releases](../../releases) marked "Windows preview", put it in a folder you'll keep, and open it. It lives in the notification area by the clock.
+
+![A Windows program with small lettered labels beside its text, buttons and list](docs/images/windows.png)
+
+It works like the Mac version, with <kbd>Ctrl</kbd> where the Mac uses <kbd>Cmd</kbd>: <kbd>Ctrl</kbd> + <kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd> copy, cut and paste, and <kbd>8</kbd> is Ctrl-click.
+
+- **It has only been tested automatically**, on Windows Server 2025 at 100% and 150% scaling. Nobody has used it on an everyday PC yet, so please report what doesn't work.
+- **Windows will warn you** the first time, because the file isn't signed. Choose **More info**, then **Run anyway**. Some antivirus programs are wary of any app that reads keys and moves the mouse.
+- **It can't reach programs running as administrator**, unless Keyhop does too.
+- **Not included yet:** switching windows, the <kbd>[</kbd> mode, and reading text from the screen when an app gives none.
+
 ## Privacy
 
-Everything runs on your Mac. Keyhop makes no network requests and saves no screenshots. It needs Screen Recording to find what is on screen, and Accessibility to read your keys while labels are showing and to click for you.
+Everything runs on your computer. Keyhop makes no network requests and saves no screenshots. On a Mac it needs Screen Recording to find what is on screen, and Accessibility to read your keys while labels are showing and to click for you.
 
 ## Build it yourself
 
@@ -144,6 +157,14 @@ You need Xcode. This makes `Keyhop.app` and `Keyhop.dmg`:
 ```
 
 macOS may ask for both permissions again after each build. Set `SIGN_ID` to a code signing identity to avoid that. Run the tests with `swift test`.
+
+The Windows version is in `windows/` and needs the .NET SDK, on any system:
+
+```bash
+dotnet build windows/Keyhop -c Release
+```
+
+`dotnet test windows/Keyhop.Tests` tests its logic. `Keyhop.Smoke` drives the real app on Windows, and runs on GitHub after every change.
 
 ## Not included yet
 

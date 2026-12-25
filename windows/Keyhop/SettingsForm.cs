@@ -16,6 +16,7 @@ namespace Keyhop
         };
         private readonly Button shortcut = new Button { AutoSize = true, MinimumSize = new Size(170, 0) };
         private readonly Label shortcutNote = Note(), lettersNote = Note();
+        private readonly int fieldWidth;
         private bool recording;
 
         public SettingsForm(Func<Hotkey?, bool> register)
@@ -23,8 +24,7 @@ namespace Keyhop
             this.register = register;
             Text = "Keyhop Settings";
             Font = SystemFonts.MessageBoxFont;
-            AutoScaleDimensions = new SizeF(96, 96); // the sizes below are for 100% scaling
-            AutoScaleMode = AutoScaleMode.Dpi;
+            fieldWidth = TextRenderer.MeasureText(Labels.DefaultLetters + "mmm", Font).Width; // grows with the scaling, unlike a fixed size
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -52,7 +52,7 @@ namespace Keyhop
             var size = new NumericUpDown { Minimum = 9, Maximum = 24, Value = AppSettings.LabelSize, Width = 60 };
             size.ValueChanged += (_, __) => AppSettings.LabelSize = (int)size.Value;
             Row("Size", size);
-            var letters = new TextBox { Text = AppSettings.RawLetters, Width = 230 };
+            var letters = new TextBox { Text = AppSettings.RawLetters, Width = fieldWidth };
             letters.TextChanged += (_, __) =>
             {
                 AppSettings.RawLetters = letters.Text;
@@ -66,7 +66,7 @@ namespace Keyhop
             Add(reset);
         }
 
-        private static Label Note() => new Label { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(420, 0) };
+        private static Label Note() => new Label { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(640, 0) };
 
         private Control Add(Control control) { table.Controls.Add(control); return control; }
 
@@ -89,7 +89,7 @@ namespace Keyhop
 
         private void Choice(string name, string[] options, int selected, Action<int> changed)
         {
-            var list = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+            var list = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = fieldWidth };
             list.Items.AddRange(options);
             list.SelectedIndex = selected;
             list.SelectedIndexChanged += (_, __) => changed(list.SelectedIndex);
