@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = windowMenu()
         _ = register(Settings.hotkey)
         startAtLoginOnce()
+        PickedText.warmUp()
 
         if !AXIsProcessTrusted() { requestAccessibility() }
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }

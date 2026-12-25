@@ -18,6 +18,9 @@ final class HintSession {
     private var tool = Tool.left { didSet { view.tool = tool } }
     private var selection = Selection.single
     private var sticky = false
+    private var everyWord = false // while picking several: label single words
+    /// Many labels or a path: pick first, then choose what to do with the picks.
+    private var pickingSeveral: Bool { selection == .multi || selection == .path }
     private var showHelp = false
     private var overlapping: [AppWindow] = [] // for cycling with Shift+Q and Shift+E
     /// What the last scan found: every word, and words joined into phrases. The same unless reading the screen.
@@ -40,6 +43,7 @@ final class HintSession {
         wholeScreen = Settings.wholeScreen || target.window == nil
         tool = Settings.tool
         selection = .single
+        everyWord = false
         sticky = false
         showHelp = false
         overlapping = []
@@ -130,7 +134,7 @@ final class HintSession {
 
     /// Selecting text needs a label on every word; everything else reads better with fewer.
     private func label() {
-        let boxes = tool == .selectText ? words : phrases
+        let boxes = tool == .selectText || (pickingSeveral && everyWord) ? words : phrases
         view.typed = ""
         view.centred = mode == .grid
         view.hints = zip(makeLabels(boxes.count, letters: Settings.letters), boxes).map { Hint(label: $0, box: $1) }
@@ -146,18 +150,24 @@ final class HintSession {
             switch selection {
             case .single: step = ""
             case .dual: step = "Two labels  ·  \(count) of 2 picked"
-            case .multi: step = "Multi-select  ·  \(count) picked  ·  ↩ to finish  ·  ⌫ to undo"
-            case .path: step = "Path  ·  \(boxesAlong(view.picks, in: view.hints.map(\.box)).count) items  ·  ↩ to finish  ·  ⌫ to undo"
+            case .multi: step = "Multi-select  ·  " + (count == 0 ? "type labels to pick items" : "\(count) picked, now choose what to do")
+            case .path:
+                let items = boxesAlong(view.picks, in: view.hints.map(\.box)).count
+                step = "Path  ·  " + (count < 2 ? "pick where it starts and ends" : "\(items) items, now choose what to do")
             }
         }
         view.marksPath = selection == .path && !tool.needsTwo
         let line = [note, step, sticky ? "Sticky" : "", mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        view.actions = pickingSeveral ? Self.actions : []
         view.showTools = Settings.showKeys || showHelp
-        view.status = line + (showHelp ? "\n" + Self.help : Settings.showKeys ? "\n" + Self.tips : "")
+        view.status = line + (showHelp ? "\n" + Self.help : pickingSeveral ? "\n" + Self.pickingTips : Settings.showKeys ? "\n" + Self.tips : "")
     }
 
-    private static let tips = "↩  click at pointer     ← →  aim at start or end     Space  scroll     Tab  window or screen     /  all keys"
+    private static let tips = "↩  click at pointer     ⌃M  pick several     ← →  start or end     Space  scroll     Tab  window or screen     /  all keys"
+    private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
+                                  ("⌘C", "Copy text"), ("⌘X", "Cut text")]
+    private static let pickingTips = "6  single words or phrases     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
     private static let landedTips = """
     ↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across
     Any other key closes Keyhop
@@ -165,7 +175,8 @@ final class HintSession {
 
     private static let help = """
 
-    ⌃D  two labels     ⌃M  many labels     ⌃P  every label along a path
+    ⌃D  click two labels     ⌃M  pick several     ⌃P  pick everything along a path
+    Then:  ↩ or 1–4, 8  click them     ⌘C  copy their text     ⌘X  cut their text
     ⌃S  keep labels up after a click
     ↩  click where the pointer is
     ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
@@ -188,6 +199,11 @@ final class HintSession {
             let wantsLabels = landed != nil
             stop()
             if wantsLabels { start() }
+            return true
+        }
+        if pickingSeveral, !view.picks.isEmpty, event.flags.contains(.maskCommand), !event.flags.contains(.maskAlternate),
+           let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased(), letter == "c" || letter == "x" {
+            takeText(cut: letter == "x")
             return true
         }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
@@ -222,6 +238,15 @@ final class HintSession {
             if let digit = Self.digits.firstIndex(of: key) {
                 if shift {
                     view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
+                } else if let picked = Tool(rawValue: digit), pickingSeveral {
+                    if picked == .selectText {
+                        everyWord.toggle()
+                        if !view.hints.isEmpty { label() }
+                        showStatus()
+                    } else if !picked.needsTwo, picked != .move, !view.picks.isEmpty {
+                        tool = picked
+                        act()
+                    }
                 } else if let picked = Tool(rawValue: digit) {
                     let relabel = (picked == .selectText) != (tool == .selectText) && words != phrases && !view.hints.isEmpty
                     tool = picked
@@ -307,7 +332,11 @@ final class HintSession {
 
     private func choose(_ new: Selection) {
         selection = selection == new ? .single : new
+        // Moving the pointer or dragging makes no sense for several items, so they start with a click.
+        tool = selection == .single ? Settings.tool : .left
+        everyWord = false
         view.picks = []
+        if !view.hints.isEmpty { label() }
         showStatus()
     }
 
@@ -335,6 +364,18 @@ final class HintSession {
         }
     }
 
+    /// The picks, and in path mode everything between them.
+    private var pickedBoxes: [CGRect] {
+        selection == .path && !tool.needsTwo ? boxesAlong(view.picks, in: view.hints.map(\.box)) : view.picks
+    }
+
+    private func takeText(cut: Bool) {
+        guard let display = target?.display else { return }
+        let boxes = pickedBoxes
+        stop()
+        Task.detached(priority: .userInitiated) { await PickedText.take(boxes, cut: cut, on: display) }
+    }
+
     /// Uses the tool on the picked labels.
     private func act() {
         if tool == .move, selection == .single, !sticky {
@@ -345,12 +386,8 @@ final class HintSession {
             return
         }
         let tool = tool, fraction = view.fraction, grid = mode == .grid
-        var boxes = view.picks
-        if tool.needsTwo {
-            guard boxes.count == 2 else { return }
-        } else if selection == .path {
-            boxes = boxesAlong(boxes, in: view.hints.map(\.box))
-        }
+        let boxes = pickedBoxes
+        if tool.needsTwo, boxes.count != 2 { return }
         if sticky { view.picks = []; showStatus() } else { stop() }
 
         func ring(_ point: CGPoint) { DispatchQueue.main.async { Ring.show(at: point) } }
@@ -364,10 +401,7 @@ final class HintSession {
                 // Grid cells do not outline words, and their edges can be the window's own border.
                 let ends = grid ? (start: targetPoint(in: boxes[0], at: fraction), end: targetPoint(in: boxes[1], at: fraction))
                     : textSelection(from: boxes[0], to: boxes[1])
-                // Clear any selection first: pressing on selected text would move it instead.
-                Mouse.use(.left, at: ends.start)
-                usleep(100_000)
-                Mouse.drag(from: ends.start, to: ends.end)
+                Mouse.selectText(from: ends.start, to: ends.end)
                 ring(ends.end)
             default:
                 for box in boxes {

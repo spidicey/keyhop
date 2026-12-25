@@ -57,7 +57,24 @@ enum Mouse {
         }
     }
 
-    static func drag(from start: CGPoint, to end: CGPoint) {
+    static func selectText(from start: CGPoint, to end: CGPoint) {
+        // Clear any selection first: pressing on selected text would move it instead.
+        use(.left, at: start)
+        usleep(100_000)
+        drag(from: start, to: end, settle: 40_000)
+    }
+
+    // shortcut: assumes C and X sit where QWERTY has them, look the key up in the layout if someone uses Dvorak etc.
+    static func pressCommand(_ key: Int) {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: CGKeyCode(key), keyDown: down)
+            event?.flags = .maskCommand
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// `settle` is how long to hold still before letting go, so a drop target can react.
+    static func drag(from start: CGPoint, to end: CGPoint, settle: useconds_t = 200_000) {
         post(.mouseMoved, start)
         usleep(50_000)
         post(.leftMouseDown, start, count: 1)
@@ -67,7 +84,7 @@ enum Mouse {
             post(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t), count: 1)
             usleep(12_000)
         }
-        usleep(200_000) // lets the drop target react
+        usleep(settle)
         post(.leftMouseUp, end, count: 1)
     }
 

@@ -14,6 +14,8 @@ final class OverlayView: NSView {
     var typed = "" { didSet { needsDisplay = true } }
     var tool = Tool.left { didSet { needsDisplay = true } }
     var showTools = true
+    /// Shown in place of the tools while picking several items: what can be done with them.
+    var actions: [(key: String, name: String)] = []
     var status = "" { didSet { needsDisplay = true } }
     var picks: [CGRect] = [] { didSet { needsDisplay = true } }
     /// Path mode: also mark everything between the picks.
@@ -129,7 +131,11 @@ final class OverlayView: NSView {
                 .font: NSFont.systemFont(ofSize: 13, weight: weight), .foregroundColor: colour, .backgroundColor: background,
             ]))
         }
-        for item in Tool.allCases where showTools {
+        for action in actions {
+            add(" \(action.key)", pink, .bold)
+            add(" \(action.name)    ", .white, .regular)
+        }
+        for item in Tool.allCases where showTools && actions.isEmpty {
             if item == tool {
                 add(" \(item.rawValue) \(item.name) ", .white, .bold, on: Self.accent)
             } else {
@@ -138,7 +144,7 @@ final class OverlayView: NSView {
             }
             add("  ", .white, .regular)
         }
-        add((showTools ? "\n" : "") + status, .white, .medium)
+        add((showTools || !actions.isEmpty ? "\n" : "") + status, .white, .medium)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 5
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))

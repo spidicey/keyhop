@@ -57,15 +57,15 @@ func bringToFront(_ window: AppWindow) {
     AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
 }
 
-/// Captures `area` (global points) at one pixel per point, which is all detection needs.
-func capture(_ area: CGRect, on displayID: CGDirectDisplayID) async throws -> CGImage {
+/// Captures `area` (global points). One pixel per point is all detection needs; reading text needs more.
+func capture(_ area: CGRect, on displayID: CGDirectDisplayID, scale: CGFloat = 1) async throws -> CGImage {
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
     guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw CocoaError(.fileNoSuchFile) }
     let origin = CGDisplayBounds(displayID).origin
     let config = SCStreamConfiguration()
     config.sourceRect = area.offsetBy(dx: -origin.x, dy: -origin.y)
-    config.width = Int(area.width)
-    config.height = Int(area.height)
+    config.width = Int(area.width * scale)
+    config.height = Int(area.height * scale)
     config.showsCursor = false
     // Leave out our own overlay, which is on screen when switching modes, but not the Settings window.
     let overlays = content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer > 0 }

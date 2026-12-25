@@ -28,13 +28,25 @@ Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then 
 
 | Picking | |
 |---|---|
-| `Ctrl+D` | Use the tool on two labels |
-| `Ctrl+M` | Use it on many labels; `Enter` finishes |
-| `Ctrl+P` | Use it on every label along a path; `Enter` finishes |
+| `Ctrl+D` | Click two labels |
+| `Ctrl+M` | Pick several items, then choose what to do with them |
+| `Ctrl+P` | Pick everything along a path, then choose what to do |
 | `Ctrl+S` | Keep the labels up after each click |
 | Arrow keys | Aim at an edge of the item |
 | `Shift+1` to `Shift+9` | Aim part-way across it; `Shift+0` returns to the centre |
 | `Backspace`, `Esc` | Undo, cancel |
+
+**With several items picked** (`Ctrl+M` or `Ctrl+P`):
+
+| Key | Does |
+|---|---|
+| `Enter` | Click them all |
+| `2`, `3`, `4`, `8` | Right-click, double-click, middle-click or Command-click them |
+| `Cmd+C` | Copy their text, one item per line |
+| `Cmd+X` | Cut their text, where the app allows editing |
+| `6` | Label single words instead of phrases, or back |
+
+Copying uses the app's own text where it can. Otherwise Keyhop reads the text from the screen and says so.
 
 Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label, except with `6`. To reach a link inside a sentence, move the pointer to the sentence and step to the link with `Shift` + right arrow, or press `[`.
 
