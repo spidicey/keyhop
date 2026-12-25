@@ -1,9 +1,10 @@
 import CoreGraphics
 
 /// Where to click in `box`; `fraction` runs from 0 (left, top) to 1 (right, bottom).
+/// Edges are pulled in by 3 points, because detected boxes are slightly larger than the item.
 public func targetPoint(in box: CGRect, at fraction: CGPoint) -> CGPoint {
-    CGPoint(x: min(max(box.minX + box.width * fraction.x, box.minX + 1), box.maxX - 1),
-            y: min(max(box.minY + box.height * fraction.y, box.minY + 1), box.maxY - 1))
+    CGPoint(x: min(max(box.minX + box.width * fraction.x, box.minX + 3), box.maxX - 3),
+            y: min(max(box.minY + box.height * fraction.y, box.minY + 3), box.maxY - 3))
 }
 
 /// The picked boxes plus every box crossed by the lines that join them, in path order.

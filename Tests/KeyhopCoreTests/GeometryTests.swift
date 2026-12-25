@@ -38,6 +38,8 @@ final class GeometryTests: XCTestCase {
         let b = CGRect(x: 10, y: 10, width: 100, height: 20)
         XCTAssertEqual(targetPoint(in: b, at: CGPoint(x: 0.5, y: 0.5)), CGPoint(x: 60, y: 20))
         XCTAssertEqual(targetPoint(in: b, at: CGPoint(x: 0.3, y: 0.5)), CGPoint(x: 40, y: 20))
+        // Detected boxes are up to 2 points wider than the item, so edges must land further in than that.
+        XCTAssertEqual(targetPoint(in: b, at: CGPoint(x: 1, y: 0)), CGPoint(x: 107, y: 13))
         for x in [0.0, 1.0] { XCTAssertTrue(b.contains(targetPoint(in: b, at: CGPoint(x: x, y: x)))) }
     }
 }

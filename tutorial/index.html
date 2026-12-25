@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Keyhop practice</title>
+<meta name="claude:search" content="A hands-on tutorial for Keyhop, a Mac app that clicks, drags, selects and scrolls from the keyboard using letter labels. Eight short exercises tick themselves off as you do them, followed by a full key list and fixes for common problems. Bright yellow header with drawn keycaps on a white page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#141414,#f2f2f2);--soft:light-dark(#f1f1ef,#232323);--line:light-dark(#8a8a86,#77777a);--quiet:light-dark(#55554f,#b5b5b0);--go:light-dark(#c42a12,#ff7a5c);--tag:#ffd640}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1080px;margin:auto}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,4vw,34px);margin-bottom:18px}h3{font-size:21px}
+p{margin:8px 0;max-width:66ch}
+header{background:var(--tag);color:#141414}
+header .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px;align-items:center}
+kbd{display:inline-block;font:600 14px/1 Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:6px 9px;margin:2px}
+kbd.l{background:var(--tag);color:#141414;border-color:#8f7000}
+.mock{background:#fff;color:#141414;border-radius:12px;box-shadow:0 14px 0 #d9ac00;padding:14px 18px 22px;font-weight:600}
+.mock i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#c9c9c4;margin-right:6px}
+.mock div{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:18px}
+.mock span{position:relative;padding:8px 14px 8px 30px;border:1px solid #d08a3c;border-radius:4px}
+.mock b{position:absolute;left:-6px;top:8px;background:var(--tag);border-radius:4px;padding:0 6px;font-size:14px}
+.mock .hit{background:#141414;color:#fff}.mock .hit b{color:#141414}
+.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;font-weight:600}
+.steps kbd{background:#fff;color:#141414;border-color:#141414}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}.bar h2{margin:0}
+#count{font-weight:600}
+button{font:600 16px Archivo,system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+section.t{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 40px;padding:30px 0;border-top:3px solid var(--ink);align-items:center}
+.how{margin:10px 0}
+.ok{color:var(--go);font-weight:600;min-height:25px;margin:6px 0 0}
+.pad{background:var(--soft);border-radius:12px;padding:28px;min-height:150px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:center;position:relative}
+.done .pad{box-shadow:inset 0 0 0 3px var(--go)}
+.word{font-size:20px;font-weight:600}
+#track{width:100%;display:flex;justify-content:space-between;align-items:center;touch-action:none}
+#box{background:var(--ink);color:var(--bg);padding:16px 20px;border-radius:8px;font-weight:600;cursor:grab;user-select:none;z-index:1}
+#home{border:2px solid var(--ink);padding:24px 28px;border-radius:8px;font-weight:600}
+#list{width:100%;height:130px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 16px}#list p{margin:0 0 14px}
+label{font-weight:600;padding:6px}input{width:18px;height:18px;vertical-align:-3px;margin-right:8px;accent-color:var(--go)}
+#gauge{width:100%;height:36px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;cursor:pointer;background:var(--bg)}#gauge div{height:100%;width:0;background:var(--go)}
+.ref{background:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px}
+dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:7px 0;border-top:1px solid var(--line);align-items:center}dd{margin:0}
+.fix p{color:var(--quiet);margin:4px 0 0}
+</style></head><body>
+<header class="band"><div class="in">
+<div><h1>Use your Mac without the mouse</h1>
+<ol class="steps">
+<li><kbd>Ctrl</kbd> <kbd>Enter</kbd> shows a label on everything</li>
+<li>Type the letters on the thing you want</li>
+<li>Keyhop clicks it for you</li></ol></div>
+<div class="mock" role="img" aria-label="A window whose buttons each carry a yellow letter label. Typing D clicks Send.">
+<i></i><i></i><i></i>
+<div><span><b>F</b>Inbox</span><span><b>J</b>Drafts</span><span class="hit"><b>D</b>Send</span><span><b>K</b>Archive</span><span><b>S</b>Reply</span></div></div>
+</div></header>
+<main class="band"><div class="in">
+<div class="bar"><h2>Practise</h2><span><span id="count" role="status"></span> &nbsp; <button id="reset">Start over</button></span></div>
+<p>Do each one with Keyhop. It ticks itself off when it works. A yellow key <kbd class="l">A</kbd> means: type whatever label you see on that item. If you get lost, <kbd>Esc</kbd> cancels.</p>
+<div id="lessons"></div></div></main>
+<div class="band ref"><div class="in"><h2>All the keys</h2>
+<p>Press these while the labels are showing. <kbd>/</kbd> brings up the same list on screen.</p><div class="cols" id="keys"></div></div></div>
+<div class="band"><div class="in"><h2>If something goes wrong</h2><div class="cols fix">
+<div><h3>No labels appear</h3><p>Check that the Keyhop icon is in the menu bar. Then check that Keyhop is on in System Settings, Privacy &amp; Security, under both Accessibility and Screen Recording.</p></div>
+<div><h3>Labels vanish before I finish</h3><p>Any real mouse click closes them, and so does a shortcut with Command or Option. Press Ctrl and Enter again.</p></div>
+<div><h3>The thing I want has no label</h3><p>Press <kbd>[</kbd> to use the controls the app reports, or <kbd>;</kbd> for an even grid over everything.</p></div>
+<div><h3>Too many labels</h3><p>Stay on the front window instead of the whole screen. <kbd>Tab</kbd> switches between them.</p></div>
+</div></div></div>
+<script>{
+const $=i=>document.getElementById(i);
+const k=s=>s.split(' ').map(x=>x==='then'?' then ':x==='@'?'<kbd class="l">A</kbd>':x==='@2'?'<kbd class="l">B</kbd>':x==='@3'?'<kbd class="l">C</kbd>':`<kbd>${x}</kbd>`).join('');
+const L=[
+['click','Click a button','Ctrl Enter then @','Enter is the Return key. The label may have one letter or two.','<button id="b1">Click me</button>'],
+['right','Right-click','Ctrl Enter then 2 @','A number picks the tool before you type the label.','<span class="word" id="b2">Right-click here</span>'],
+['double','Double-click','Ctrl Enter then 3 @','Double-clicking a word selects it.','<span class="word" id="b3">Keyboard</span>'],
+['text','Select text','Ctrl Enter then 6 @ @2','First the label on “Quick”, then the label on “jump”.','<span class="word" id="b4">Quick foxes jump over dogs</span>'],
+['drag','Drag','Ctrl Enter then 5 @ @2','First the label on Parcel, then the label on Doorstep.','<div id="track"><div id="box">Parcel</div><div id="home">Doorstep</div></div>'],
+['scroll','Scroll one part of a page','Ctrl Enter then 7 @ then Ctrl Enter then Space','Scrolling happens where the pointer is. 7 moves the pointer into the list without clicking. Then Space scrolls down.','<div id="list" tabindex="0" aria-label="Practice list"></div>'],
+['many','Click several things at once','Ctrl Enter then Ctrl M then @ @2 @3 Enter','Pick all three boxes. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
+['aim','Click the edge, not the middle','Ctrl Enter then → @','The right arrow aims at the right-hand edge. Fill the bar to the end.','<div id="gauge" role="img" aria-label="Practice bar"><div></div></div>']];
+$('lessons').innerHTML=L.map(([id,t,keys,tip,pad])=>`<section class="t" id="t-${id}"><div><h3>${t}</h3><div class="how">${k(keys)}</div><p>${tip}</p><p class="ok" role="status"></p></div><div class="pad">${pad}</div></section>`).join('');
+$('list').innerHTML=['Tea','Coffee','Rice','Noodles','Basil','Limes','Chillies','Fish sauce','Sugar','Salt','Pepper','You reached the end'].map(x=>`<p>${x}</p>`).join('');
+let done=[];try{done=JSON.parse(localStorage.getItem('keyhop-done'))||[]}catch{}
+const show=()=>{for(const [id] of L){const d=done.includes(id),s=$('t-'+id);s.classList.toggle('done',d);s.querySelector('.ok').textContent=d?'✓ Done':''}
+$('count').textContent=done.length===L.length?'All 8 done. You can put the mouse away.':`${done.length} of ${L.length} done`;try{localStorage.setItem('keyhop-done',JSON.stringify(done))}catch{}};
+const ok=id=>{if(!done.includes(id)){done.push(id);show()}};
+$('b1').onclick=()=>ok('click');
+$('t-right').querySelector('.pad').oncontextmenu=e=>{e.preventDefault();ok('right')};
+$('b3').ondblclick=()=>ok('double');
+document.addEventListener('mouseup',()=>setTimeout(()=>{const s=getSelection();if(s.rangeCount&&$('b4').contains(s.anchorNode)&&/uick foxes jum/.test(s.toString()))ok('text')}));
+const box=$('box');let from=null;
+box.onpointerdown=e=>{from=[e.clientX,e.clientY];box.setPointerCapture(e.pointerId)};
+box.onpointermove=e=>{if(from)box.style.transform=`translate(${e.clientX-from[0]}px,${e.clientY-from[1]}px)`};
+box.onpointerup=e=>{if(!from)return;from=null;const h=$('home').getBoundingClientRect();
+if(e.clientX>h.left&&e.clientX<h.right&&e.clientY>h.top&&e.clientY<h.bottom)ok('drag');else box.style.transform=''};
+box.onpointercancel=()=>{from=null;box.style.transform=''};
+$('list').onscroll=e=>{if(e.target.scrollTop>40)ok('scroll')};
+const boxes=[...document.querySelectorAll('#t-many input')];for(const b of boxes)b.onchange=()=>{if(boxes.every(x=>x.checked))ok('many')};
+$('gauge').onclick=e=>{const r=$('gauge').getBoundingClientRect(),f=(e.clientX-r.left)/r.width;$('gauge').firstChild.style.width=f*100+'%';if(f>.95)ok('aim')};
+$('reset').onclick=()=>{done=[];box.style.transform='';$('list').scrollTop=0;for(const b of boxes)b.checked=false;$('gauge').firstChild.style.width=0;getSelection().removeAllRanges();show()};
+const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer only'],['8','⌘-click']],
+'Picking':[['Ctrl D','Use the tool on two labels'],['Ctrl M','Many labels, Enter to finish'],['Ctrl P','Every label along a path, Enter to finish'],['Ctrl S','Keep labels up after each click'],['← ↑ ↓ →','Aim at an edge'],['Shift 1–9','Aim part-way across'],['Shift 0','Aim at the centre again'],['⌫','Undo a letter or a pick'],['Esc','Cancel']],
+'Getting around':[['Space','Scroll down'],['Shift Space','Scroll up'],['Shift W','Window above'],['Shift A','Window to the left'],['Shift S','Window below'],['Shift D','Window to the right'],['Shift Q','Previous overlapping window'],['Shift E','Next overlapping window'],['Shift Z','Window behind this one'],['Tab','Front window or whole screen'],['[','Controls the app reports'],[';','Even grid']]};
+$('keys').innerHTML=Object.entries(K).map(([h,r])=>`<div><h3>${h}</h3><dl>${r.map(([a,b])=>`<div><dt>${k(a)}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('');
+show()}</script></body></html>

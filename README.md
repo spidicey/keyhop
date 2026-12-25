@@ -8,6 +8,10 @@ Run `./build.sh`, move `Keyhop.app` to Applications and open it. Allow it under 
 
 After a rebuild macOS may ask for both permissions again. Set `SIGN_ID` to a code signing identity to avoid that.
 
+## Learn it
+
+Open `tutorial/index.html` in a browser for eight short exercises that tick themselves off.
+
 ## Keys
 
 Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, choose a tool if you want something other than a left click, then type a label. Press `/` to see these keys on screen.
