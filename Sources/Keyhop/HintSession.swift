@@ -22,6 +22,8 @@ final class HintSession {
     private var overlapping: [AppWindow] = [] // for cycling with Shift+Q and Shift+E
     /// What the last scan found: every word, and words joined into phrases. The same unless reading the screen.
     private var words: [CGRect] = [], phrases: [CGRect] = []
+    /// Set after the pointer moved to a label: what it landed on. Keys then fine-tune the pointer or click.
+    private var landed: CGRect?
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
@@ -61,6 +63,7 @@ final class HintSession {
         tapSource = nil
         view.hints = []
         view.picks = []
+        landed = nil
         window.orderOut(nil)
     }
 
@@ -153,13 +156,19 @@ final class HintSession {
         view.status = line + (showHelp ? "\n" + Self.help : Settings.showKeys ? "\n" + Self.tips : "")
     }
 
-    private static let tips = "Space  scroll     Tab  window or screen     ⌃M  many labels     /  all keys     Esc  cancel"
+    private static let tips = "↩  click at pointer     ← →  aim at start or end     Space  scroll     Tab  window or screen     /  all keys"
+    private static let landedTips = """
+    ↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across
+    Any other key closes Keyhop
+    """
 
     private static let help = """
 
     ⌃D  two labels     ⌃M  many labels     ⌃P  every label along a path
     ⌃S  keep labels up after a click
+    ↩  click where the pointer is
     ← ↑ → ↓  aim at an edge     ⇧1–9  aim part-way across     ⇧0  aim at the centre
+    After Move pointer:  ⇧← ⇧→  word by word     ↩ or 1–4, 8  click there
     Space  scroll down     ⇧Space  scroll up
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
@@ -174,7 +183,9 @@ final class HintSession {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space { return true }
         if Settings.hotkey.matches(event) { // otherwise a ⌘ or ⌥ shortcut would close the labels and reopen them
+            let wantsLabels = landed != nil
             stop()
+            if wantsLabels { start() }
             return true
         }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
@@ -182,11 +193,17 @@ final class HintSession {
             return false
         }
         let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
+        if let landed { return fineTune(key, shift: shift, control: control, in: landed) }
         let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
 
         switch key {
         case kVK_Escape: stop()
-        case kVK_Return, kVK_ANSI_KeypadEnter: selection == .single || view.picks.isEmpty ? stop() : act()
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            if view.picks.isEmpty {
+                clickAtPointer(tool == .move || tool.needsTwo ? .left : tool)
+            } else {
+                selection == .single ? stop() : act()
+            }
         case kVK_Tab: if target?.window != nil { wholeScreen.toggle(); refresh() }
         case kVK_ANSI_LeftBracket: mode = mode == .accessibility ? .vision : .accessibility; refresh()
         case kVK_ANSI_Semicolon: mode = mode == .grid ? .vision : .grid; refresh()
@@ -230,6 +247,62 @@ final class HintSession {
     private static let digits = [kVK_ANSI_0, kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4,
                                  kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
 
+    /// Keys after the pointer landed on a label. Anything else closes Keyhop and goes to the app.
+    private func fineTune(_ key: Int, shift: Bool, control: Bool, in phrase: CGRect) -> Bool {
+        let digit = Self.digits.firstIndex(of: key)
+        switch key {
+        case kVK_Escape: stop()
+        case kVK_Return, kVK_ANSI_KeypadEnter: clickAtPointer(.left)
+        case kVK_LeftArrow, kVK_RightArrow:
+            let forward = key == kVK_RightArrow
+            if shift {
+                view.picks = [nextWord(from: view.picks[0], forward: forward, in: phrase, words: words)]
+                view.fraction = OverlayView.centre
+            } else {
+                view.fraction = CGPoint(x: forward ? 1 : 0, y: 0.5)
+            }
+            movePointer()
+        case kVK_UpArrow, kVK_DownArrow:
+            view.fraction = CGPoint(x: 0.5, y: key == kVK_DownArrow ? 1 : 0)
+            movePointer()
+        default:
+            if let digit, shift {
+                view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
+                movePointer()
+            } else if let digit, !control, let picked = Tool(rawValue: digit) {
+                if picked.needsTwo || picked == .move {
+                    tool = picked
+                    landed = nil
+                    view.picks = []
+                    view.fraction = OverlayView.centre
+                    label()
+                    showStatus()
+                } else {
+                    clickAtPointer(picked)
+                }
+            } else {
+                stop()
+                return false
+            }
+        }
+        return true
+    }
+
+    private func movePointer() {
+        let point = targetPoint(in: view.picks[0], at: view.fraction)
+        Mouse.queue.async { Mouse.use(.move, at: point) }
+        Ring.show(at: point)
+    }
+
+    private func clickAtPointer(_ tool: Tool) {
+        if !sticky { stop() }
+        Mouse.queue.async {
+            guard let point = CGEvent(source: nil)?.location else { return }
+            Mouse.use(tool, at: point)
+            DispatchQueue.main.async { Ring.show(at: point) }
+        }
+    }
+
     private func choose(_ new: Selection) {
         selection = selection == new ? .single : new
         view.picks = []
@@ -262,6 +335,13 @@ final class HintSession {
 
     /// Uses the tool on the picked labels.
     private func act() {
+        if tool == .move, selection == .single, !sticky {
+            landed = view.picks[0]
+            view.hints = []
+            view.status = Self.landedTips
+            movePointer()
+            return
+        }
         let tool = tool, fraction = view.fraction, grid = mode == .grid
         var boxes = view.picks
         if tool.needsTwo {

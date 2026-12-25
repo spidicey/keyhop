@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Keyhop practice</title>
-<meta name="claude:search" content="A hands-on tutorial for Keyhop, a Mac app that clicks, drags, selects and scrolls from the keyboard using letter labels. Eight short exercises tick themselves off as you do them, followed by a full key list and fixes for common problems. Bright yellow header with drawn keycaps on a white page.">
+<meta name="claude:search" content="A hands-on tutorial for Keyhop, a Mac app that clicks, drags, selects and scrolls from the keyboard using letter labels. Nine short exercises tick themselves off as you do them, followed by a full key list and fixes for common problems. Bright yellow header with drawn keycaps on a white page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -39,7 +39,8 @@ section.t{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300
 #box{background:var(--ink);color:var(--bg);padding:16px 20px;border-radius:8px;font-weight:600;cursor:grab;user-select:none;z-index:1}
 #home{border:2px solid var(--ink);padding:24px 28px;border-radius:8px;font-weight:600}
 #list{width:100%;height:130px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 16px}#list p{margin:0 0 14px}
-label{font-weight:600;padding:6px}input{width:18px;height:18px;vertical-align:-3px;margin-right:8px;accent-color:var(--go)}
+label{font-weight:600;padding:6px}input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:8px;accent-color:var(--go)}
+#jump{font:600 24px Archivo,system-ui,sans-serif;width:100%;max-width:220px;padding:10px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 #gauge{width:100%;height:36px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;cursor:pointer;background:var(--bg)}#gauge div{height:100%;width:0;background:var(--go)}
 .ref{background:var(--soft)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px}
@@ -79,12 +80,13 @@ const L=[
 ['drag','Drag','Ctrl Enter then 5 @ @2','First the label on Parcel, then the label on Doorstep.','<div id="track"><div id="box">Parcel</div><div id="home">Doorstep</div></div>'],
 ['scroll','Scroll one part of a page','Ctrl Enter then 7 @ then Ctrl Enter then Space','Scrolling happens where the pointer is. 7 moves the pointer into the list without clicking. Then Space scrolls down.','<div id="list" tabindex="0" aria-label="Practice list"></div>'],
 ['many','Click several things at once','Ctrl Enter then 1 Ctrl M then @ @2 @3 Enter','Pick all three boxes. Each label you pick turns white. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
+['jump','Jump to the end of a word','Ctrl Enter then 7 @ → Enter','7 moves the pointer to the word. Then → jumps to its end, ← to its start, and Enter clicks there.','<input id="jump" class="word" readonly value="extraordinary" aria-label="Practice word">'],
 ['aim','Click the edge, not the middle','Ctrl Enter then 1 → @','The right arrow aims at the right-hand edge. Fill the bar to the end.','<div id="gauge" role="img" aria-label="Practice bar"><div></div></div>']];
 $('lessons').innerHTML=L.map(([id,t,keys,tip,pad])=>`<section class="t" id="t-${id}"><div><h3>${t}</h3><div class="how">${k(keys)}</div><p>${tip}</p><p class="ok" role="status"></p></div><div class="pad">${pad}</div></section>`).join('');
 $('list').innerHTML=['Tea','Coffee','Rice','Noodles','Basil','Limes','Chillies','Fish sauce','Sugar','Salt','Pepper','You reached the end'].map(x=>`<p>${x}</p>`).join('');
 let done=[];try{done=JSON.parse(localStorage.getItem('keyhop-done'))||[]}catch{}
 const show=()=>{for(const [id] of L){const d=done.includes(id),s=$('t-'+id);s.classList.toggle('done',d);s.querySelector('.ok').textContent=d?'✓ Done':''}
-$('count').textContent=done.length===L.length?'All 8 done. You can put the mouse away.':`${done.length} of ${L.length} done`;try{localStorage.setItem('keyhop-done',JSON.stringify(done))}catch{}};
+$('count').textContent=done.length===L.length?`All ${L.length} done. You can put the mouse away.`:`${done.length} of ${L.length} done`;try{localStorage.setItem('keyhop-done',JSON.stringify(done))}catch{}};
 const ok=id=>{if(!done.includes(id)){done.push(id);show()}};
 $('b1').onclick=()=>ok('click');
 $('t-right').querySelector('.pad').oncontextmenu=e=>{e.preventDefault();ok('right')};
@@ -98,10 +100,11 @@ if(e.clientX>h.left&&e.clientX<h.right&&e.clientY>h.top&&e.clientY<h.bottom)ok('
 box.onpointercancel=()=>{from=null;box.style.transform=''};
 $('list').onscroll=e=>{if(e.target.scrollTop>40)ok('scroll')};
 const boxes=[...document.querySelectorAll('#t-many input')];for(const b of boxes)b.onchange=()=>{if(boxes.every(x=>x.checked))ok('many')};
+$('jump').onclick=e=>{if(e.target.selectionStart===e.target.value.length)ok('jump')};
 $('gauge').onclick=e=>{const r=$('gauge').getBoundingClientRect(),f=(e.clientX-r.left)/r.width;$('gauge').firstChild.style.width=f*100+'%';if(f>.95)ok('aim')};
 $('reset').onclick=()=>{done=[];box.style.transform='';$('list').scrollTop=0;for(const b of boxes)b.checked=false;$('gauge').firstChild.style.width=0;getSelection().removeAllRanges();show()};
-const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer only (where Keyhop starts)'],['8','⌘-click']],
-'Picking':[['Ctrl D','Use the tool on two labels'],['Ctrl M','Many labels, Enter to finish'],['Ctrl P','Every label along a path, Enter to finish'],['Ctrl S','Keep labels up after each click'],['← ↑ ↓ →','Aim at an edge'],['Shift 1–9','Aim part-way across'],['Shift 0','Aim at the centre again'],['⌫','Undo a letter or a pick'],['Esc','Cancel']],
+const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer (where Keyhop starts)'],['Enter','Click where the pointer is'],['8','⌘-click']],
+'Picking':[['Ctrl D','Use the tool on two labels'],['Ctrl M','Many labels, Enter to finish'],['Ctrl P','Every label along a path, Enter to finish'],['Ctrl S','Keep labels up after each click'],['← ↑ ↓ →','Aim at an edge'],['Shift 1–9','Aim part-way across'],['Shift 0','Aim at the centre again'],['Shift ← →','After 7: word by word'],['⌫','Undo a letter or a pick'],['Esc','Cancel']],
 'Getting around':[['Space','Scroll down'],['Shift Space','Scroll up'],['Shift W','Window above'],['Shift A','Window to the left'],['Shift S','Window below'],['Shift D','Window to the right'],['Shift Q','Previous overlapping window'],['Shift E','Next overlapping window'],['Shift Z','Window behind this one'],['Tab','Front window or whole screen'],['[','Controls the app reports'],[';','Even grid']]};
 $('keys').innerHTML=Object.entries(K).map(([h,r])=>`<div><h3>${h}</h3><dl>${r.map(([a,b])=>`<div><dt>${k(a)}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('');
 show()}</script></body></html>

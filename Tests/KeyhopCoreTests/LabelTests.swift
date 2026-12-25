@@ -42,6 +42,17 @@ final class LabelTests: XCTestCase {
         XCTAssertEqual(tight[0].midY, 25)
     }
 
+    func testSteppingThroughWordsOfAPhrase() {
+        let words = [word(0), word(34), word(68)], elsewhere = word(34, 40)
+        let phrase = CGRect(x: 0, y: 0, width: 98, height: 10), all = [phrase, elsewhere] + words
+        XCTAssertEqual(nextWord(from: phrase, forward: true, in: phrase, words: all), words[0])
+        XCTAssertEqual(nextWord(from: phrase, forward: false, in: phrase, words: all), words[2])
+        XCTAssertEqual(nextWord(from: words[0], forward: true, in: phrase, words: all), words[1])
+        XCTAssertEqual(nextWord(from: words[2], forward: true, in: phrase, words: all), words[2])
+        XCTAssertEqual(nextWord(from: words[0], forward: false, in: phrase, words: all), words[0])
+        XCTAssertEqual(nextWord(from: phrase, forward: true, in: phrase, words: [phrase]), phrase)
+    }
+
     func testCrowdedLabelsStillGetASpotOnScreen() {
         let bounds = CGRect(x: 0, y: 0, width: 30, height: 10)
         let frames = labelFrames(for: [word(0)], sizes: [CGSize(width: 18, height: 10)], in: bounds)

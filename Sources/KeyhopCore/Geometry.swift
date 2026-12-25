@@ -73,6 +73,14 @@ public func labelFrames(for boxes: [CGRect], sizes: [CGSize], in bounds: CGRect)
     return placed
 }
 
+/// The word after or before `current` in a phrase, stopping at its ends. Starting from the whole phrase gives its first or last word.
+public func nextWord(from current: CGRect, forward: Bool, in phrase: CGRect, words: [CGRect]) -> CGRect {
+    let inside = words.filter { $0 != phrase && phrase.contains($0) }.sorted { $0.minX < $1.minX }
+    guard let first = inside.first, let last = inside.last else { return phrase }
+    guard let i = inside.firstIndex(of: current) else { return forward ? first : last }
+    return inside[min(max(i + (forward ? 1 : -1), 0), inside.count - 1)]
+}
+
 private extension CGRect {
     var area: CGFloat { width * height }
 }

@@ -12,7 +12,7 @@ After a rebuild macOS may ask for both permissions again. Set `SIGN_ID` to a cod
 
 ## Learn it
 
-Open `tutorial/index.html` in a browser for eight short exercises that tick themselves off.
+Open `tutorial/index.html` in a browser for nine short exercises that tick themselves off.
 
 ## Keys
 
@@ -36,7 +36,19 @@ Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then 
 | `Shift+1` to `Shift+9` | Aim part-way across it; `Shift+0` returns to the centre |
 | `Backspace`, `Esc` | Undo, cancel |
 
-Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label, except with `6`. To click a link inside a sentence, aim with `Shift+1` to `Shift+9`, or press `[`.
+Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label, except with `6`. To reach a link inside a sentence, move the pointer to the sentence and step to the link with `Shift` + right arrow, or press `[`.
+
+**After Move pointer (`7`)** the pointer sits on the item and you can adjust it before clicking:
+
+| Key | Does |
+|---|---|
+| `Enter` | Left click there; `1`-`4` and `8` use that click instead |
+| Left, right arrow | Jump to the start or end |
+| `Shift` + left, right arrow | Go through a sentence word by word |
+| `Shift+1` to `Shift+9` | Part-way across |
+| Any other key | Closes Keyhop and goes to the app |
+
+To click where the pointer already is, press the shortcut and then `Enter`.
 
 | Moving around | |
 |---|---|
