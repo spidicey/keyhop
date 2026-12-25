@@ -1,7 +1,10 @@
 <div align="center">
-<img src="docs/images/icon.png" width="112" alt="Keyhop icon: a yellow key with the letter K">
-
-# Keyhop
+<h1>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+<img src="docs/images/logo-light.png" width="420" alt="Keyhop">
+</picture>
+</h1>
 
 **Click, drag, select and scroll on your Mac without touching the mouse.**
 
