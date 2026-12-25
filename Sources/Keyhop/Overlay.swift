@@ -16,7 +16,12 @@ final class OverlayView: NSView {
     var centred = false
     var typed = "" { didSet { needsDisplay = true } }
     /// Nil hides it.
-    var bar: Bar? { didSet { placeBar() } }
+    var bar: Bar? {
+        didSet {
+            if oldValue?.mustBeFull == true { placedBar = nil } // go back to the usual place, not where the big list was
+            placeBar()
+        }
+    }
     private var placedBar: (layout: BarLayout, frame: CGRect)?
     var picks: [CGRect] = [] { didSet { placeBar() } }
     /// Path mode: also mark everything between the picks.
