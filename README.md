@@ -139,3 +139,7 @@ Changing the keys used while labels are up, and moving windows between displays 
 ## Thanks
 
 Inspired by [Neverclick](https://www.neverclick.com/) for Windows. Keyhop is a separate app and shares no code with it.
+
+## License
+
+[MIT](LICENSE). You can use, change and share Keyhop as long as you keep the copyright notice.
