@@ -4,7 +4,7 @@ import KeyhopCore
 
 /// One round of hints: from the hotkey until a click or cancel. Runs on the main thread.
 final class HintSession {
-    private enum Mode: String { case vision = "Vision", accessibility = "Accessibility", grid = "Grid" }
+    enum Mode: String, CaseIterable { case vision = "Vision", accessibility = "Accessibility", grid = "Grid" }
 
     private enum Selection: String { case single = "", dual = "Two labels", multi = "Many labels (↩ to finish)", path = "Path (↩ to finish)" }
 
@@ -31,8 +31,8 @@ final class HintSession {
             requestAccessibility()
             return
         }
-        mode = .vision
-        wholeScreen = target.window == nil
+        mode = Settings.mode
+        wholeScreen = Settings.wholeScreen || target.window == nil
         tool = .left
         selection = .single
         sticky = false
@@ -115,7 +115,7 @@ final class HintSession {
     }
 
     private func show(_ boxes: [CGRect]) {
-        view.hints = zip(makeLabels(boxes.count), boxes).map { Hint(label: $0, box: $1) }
+        view.hints = zip(makeLabels(boxes.count, letters: Settings.letters), boxes).map { Hint(label: $0, box: $1) }
         showStatus(boxes.isEmpty ? "Nothing found" : nil)
     }
 
@@ -124,7 +124,8 @@ final class HintSession {
         let step = tool.needsTwo ? (view.picks.isEmpty ? "pick start" : "pick end") : selection.rawValue
         let line = [note, step, sticky ? "Sticky" : "", mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        view.status = line + "\n" + (showHelp ? Self.help : Self.tips)
+        view.showTools = Settings.showKeys || showHelp
+        view.status = line + (showHelp ? "\n" + Self.help : Settings.showKeys ? "\n" + Self.tips : "")
     }
 
     private static let tips = "Space  scroll     Tab  window or screen     ⌃M  many labels     /  all keys     Esc  cancel"
@@ -147,6 +148,10 @@ final class HintSession {
     private func handle(_ event: CGEvent) -> Bool {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space { return true }
+        if Settings.hotkey.matches(event) { // otherwise a ⌘ or ⌥ shortcut would close the labels and reopen them
+            stop()
+            return true
+        }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
             stop()
             return false

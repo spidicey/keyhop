@@ -1,17 +1,24 @@
 import CoreGraphics
 
 /// Home row first, then the keys that are easiest to reach.
-private let letters = "fjdkslaghrueiwoqptyvbncmxz".map(String.init)
+public let defaultLetters = "fjdkslaghrueiwoqptyvbncmxz"
+
+/// Keeps each a-z letter once, in order. Falls back to the default if too few are left for short labels.
+public func cleanLetters(_ text: String) -> String {
+    var letters = ""
+    for letter in text.lowercased() where defaultLetters.contains(letter) && !letters.contains(letter) { letters.append(letter) }
+    return letters.count < 8 ? defaultLetters : letters
+}
 
 /// Unique labels, as short as possible, where no label is a prefix of another.
-public func makeLabels(_ count: Int) -> [String] {
+public func makeLabels(_ count: Int, letters: String = defaultLetters) -> [String] {
     var labels = [""]
     var next = 0
-    // Replace the oldest label with its 26 extensions until there are enough.
+    // Replace the oldest label with one longer label per letter until there are enough.
     while labels.count - next < count || labels.count == 1 {
         let prefix = labels[next]
         next += 1
-        labels += letters.map { prefix + $0 }
+        labels += letters.map { prefix + String($0) }
     }
     return Array(labels[next...].prefix(count))
 }

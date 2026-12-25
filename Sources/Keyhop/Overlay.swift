@@ -11,6 +11,7 @@ final class OverlayView: NSView {
     var hints: [Hint] = [] { didSet { needsDisplay = true } }
     var typed = "" { didSet { needsDisplay = true } }
     var tool = Tool.left { didSet { needsDisplay = true } }
+    var showTools = true
     var status = "" { didSet { needsDisplay = true } }
     var picks: [CGRect] = [] { didSet { needsDisplay = true } }
     var fraction = OverlayView.centre { didSet { needsDisplay = true } }
@@ -20,7 +21,7 @@ final class OverlayView: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .bold)
+        let font = NSFont.monospacedSystemFont(ofSize: Settings.labelSize, weight: .bold)
         for pick in picks {
             NSColor.systemGreen.withAlphaComponent(0.4).setFill()
             pick.offsetBy(dx: -origin.x, dy: -origin.y).fill(using: .sourceOver)
@@ -40,7 +41,7 @@ final class OverlayView: NSView {
                                                  attributes: [.font: font, .foregroundColor: NSColor.black])
             text.addAttribute(.foregroundColor, value: NSColor.black.withAlphaComponent(0.35),
                               range: NSRange(location: 0, length: typed.count))
-            drawTag(text, at: CGPoint(x: box.minX - 6, y: box.midY - 8), padding: 3,
+            drawTag(text, at: CGPoint(x: box.minX - 6, y: box.midY - (text.size().height + 3) / 2), padding: 3,
                     fill: NSColor(red: 1, green: 0.84, blue: 0.25, alpha: 0.95))
         }
         guard !status.isEmpty else { return }
@@ -67,7 +68,7 @@ final class OverlayView: NSView {
                 .font: NSFont.systemFont(ofSize: 13, weight: weight), .foregroundColor: colour, .backgroundColor: background,
             ]))
         }
-        for item in Tool.allCases {
+        for item in Tool.allCases where showTools {
             if item == tool {
                 add(" \(item.rawValue) \(item.name) ", .black, .bold, on: yellow)
             } else {
@@ -76,7 +77,7 @@ final class OverlayView: NSView {
             }
             add("  ", .white, .regular)
         }
-        add("\n" + status, .white, .medium)
+        add((showTools ? "\n" : "") + status, .white, .medium)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 5
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))

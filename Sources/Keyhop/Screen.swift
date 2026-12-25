@@ -67,9 +67,9 @@ func capture(_ area: CGRect, on displayID: CGDirectDisplayID) async throws -> CG
     config.width = Int(area.width)
     config.height = Int(area.height)
     config.showsCursor = false
-    // Leave out our own overlay, which is on screen when switching modes.
-    let own = content.applications.filter { $0.processID == getpid() }
-    let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+    // Leave out our own overlay, which is on screen when switching modes, but not the Settings window.
+    let overlays = content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer > 0 }
+    let filter = SCContentFilter(display: display, excludingWindows: overlays)
     return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
 }
 

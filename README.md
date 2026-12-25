@@ -4,9 +4,11 @@ Click anything on your Mac from the keyboard. Inspired by [Neverclick](https://w
 
 ## Install
 
-Run `./build.sh`, move `Keyhop.app` to Applications and open it. Allow it under System Settings > Privacy & Security, in both **Accessibility** and **Screen Recording**, then quit and reopen it.
+Run `./build.sh`, open `Keyhop.dmg` and drag Keyhop to Applications. Open it and allow it under System Settings > Privacy & Security, in both **Accessibility** and **Screen Recording**, then quit and reopen it.
 
-After a rebuild macOS may ask for both permissions again. Set `SIGN_ID` to a code signing identity to avoid that.
+Keyhop turns on "Start Keyhop when you log in" the first time it runs from Applications. Change that and the shortcut, labels and defaults in **Settings…** from the menu bar icon, or by opening Keyhop again while it is running.
+
+After a rebuild macOS may ask for both permissions again. Set `SIGN_ID` to a code signing identity to avoid that. The package is not notarized, so other Macs will block it until the user allows it.
 
 ## Learn it
 
@@ -44,6 +46,6 @@ Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, choose a tool if you want something ot
 | `[` | Accessibility mode: controls reported by the app |
 | `;` | Grid mode: evenly spaced labels |
 
-Not included: a settings window, custom hotkeys, and moving windows between displays or desktops.
+Not included: changing the keys used while labels are up, and moving windows between displays or desktops.
 
 Everything runs on your Mac. Keyhop makes no network requests and saves no screenshots.

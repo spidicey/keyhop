@@ -11,7 +11,9 @@
 
 **Added 2026-12-25 at the user's request:** drag, text selection, multi-select, path, sticky labels, aiming, scrolling, window switching, middle and Command click.
 
-**Not included:** settings window, custom hotkeys, moving windows between displays or desktops.
+**Also added 2026-12-25:** settings window, custom shortcut, start at login, .dmg package.
+
+**Not included:** changing the keys used while labels are up, moving windows between displays or desktops.
 
 **Constraints:** needs Accessibility and Screen Recording permission. Measure detection speed early.
 

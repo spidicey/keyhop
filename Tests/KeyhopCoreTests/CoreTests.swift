@@ -18,6 +18,15 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(makeLabels(676).map(\.count).max(), 2)
     }
 
+    func testCustomLettersAreUsedAndBadOnesFallBack() {
+        XCTAssertEqual(cleanLetters("AS d-fa ghjk1é"), "asdfghjk")
+        XCTAssertEqual(cleanLetters("abc"), defaultLetters)
+        XCTAssertEqual(cleanLetters(""), defaultLetters)
+        let labels = makeLabels(100, letters: "asdfghjk")
+        XCTAssertEqual(Set(labels).count, 100)
+        XCTAssertTrue(labels.joined().allSatisfy { "asdfghjk".contains($0) })
+    }
+
     func testMergeDropsNearDuplicatesButKeepsNeighbours() {
         let button = CGRect(x: 0, y: 0, width: 80, height: 24)
         let textInButton = CGRect(x: 20, y: 6, width: 40, height: 12)
