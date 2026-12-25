@@ -218,7 +218,7 @@ final class HintSession {
 
     /// Uses the tool on the picked labels.
     private func act() {
-        let tool = tool, fraction = view.fraction
+        let tool = tool, fraction = view.fraction, grid = mode == .grid
         var boxes = view.picks
         if tool.needsTwo {
             guard boxes.count == 2 else { return }
@@ -232,7 +232,9 @@ final class HintSession {
             case .drag:
                 Mouse.drag(from: targetPoint(in: boxes[0], at: fraction), to: targetPoint(in: boxes[1], at: fraction))
             case .selectText:
-                let ends = textSelection(from: boxes[0], to: boxes[1])
+                // Grid cells do not outline words, and their edges can be the window's own border.
+                let ends = grid ? (start: targetPoint(in: boxes[0], at: fraction), end: targetPoint(in: boxes[1], at: fraction))
+                    : textSelection(from: boxes[0], to: boxes[1])
                 // Clear any selection first: pressing on selected text would move it instead.
                 Mouse.use(.left, at: ends.start)
                 usleep(100_000)
