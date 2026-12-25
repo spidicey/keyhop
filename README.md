@@ -36,6 +36,8 @@ Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, choose a tool if you want something ot
 | `Shift+1` to `Shift+9` | Aim part-way across it; `Shift+0` returns to the centre |
 | `Backspace`, `Esc` | Undo, cancel |
 
+Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label, except with `6`. To click a link inside a sentence, aim with `Shift+1` to `Shift+9`, or press `[`.
+
 | Moving around | |
 |---|---|
 | `Space`, `Shift+Space` | Scroll down, up |

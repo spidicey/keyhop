@@ -6,7 +6,7 @@ import KeyhopCore
 final class HintSession {
     enum Mode: String, CaseIterable { case vision = "Vision", accessibility = "Accessibility", grid = "Grid" }
 
-    private enum Selection: String { case single = "", dual = "Two labels", multi = "Many labels (↩ to finish)", path = "Path (↩ to finish)" }
+    private enum Selection { case single, dual, multi, path }
 
     private let view = OverlayView()
     private lazy var window = makeOverlayWindow(view: view)
@@ -20,6 +20,8 @@ final class HintSession {
     private var sticky = false
     private var showHelp = false
     private var overlapping: [AppWindow] = [] // for cycling with Shift+Q and Shift+E
+    /// What the last scan found: every word, and words joined into phrases. The same unless reading the screen.
+    private var words: [CGRect] = [], phrases: [CGRect] = []
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
@@ -82,12 +84,13 @@ final class HintSession {
 
         switch mode {
         case .grid:
-            show(gridBoxes(in: area, spacing: 70))
+            let cells = gridBoxes(in: area, spacing: 70)
+            show(cells, cells)
         case .accessibility:
             showStatus("Looking…")
             DispatchQueue.global(qos: .userInteractive).async {
                 let boxes = mergeBoxes(target.window.map { accessibilityBoxes(pid: $0.pid, in: area) } ?? [])
-                DispatchQueue.main.async { if current == self.scan { self.show(boxes) } }
+                DispatchQueue.main.async { if current == self.scan { self.show(boxes, boxes) } }
             }
         case .vision:
             guard CGPreflightScreenCaptureAccess() else {
@@ -97,16 +100,16 @@ final class HintSession {
             }
             showStatus()
             Task.detached(priority: .userInitiated) {
-                let result: Result<[CGRect], Error>
+                let result: Result<(words: [CGRect], phrases: [CGRect]), Error>
                 do {
                     let image = try await capture(area, on: target.display)
-                    result = .success(mergeBoxes(detectBoxes(in: image, size: area.size))
-                        .map { $0.offsetBy(dx: area.minX, dy: area.minY) })
+                    let found = detectBoxes(in: image, size: area.size).map { $0.offsetBy(dx: area.minX, dy: area.minY) }
+                    result = .success((mergeBoxes(found), mergeBoxes(groupWords(found))))
                 } catch { result = .failure(error) }
                 await MainActor.run {
                     guard current == self.scan else { return }
                     switch result {
-                    case .success(let boxes): self.show(boxes)
+                    case .success(let found): self.show(found.words, found.phrases)
                     case .failure(let error): self.view.status = "Could not read the screen: \(error.localizedDescription)"
                     }
                 }
@@ -114,14 +117,36 @@ final class HintSession {
         }
     }
 
-    private func show(_ boxes: [CGRect]) {
+    private func show(_ words: [CGRect], _ phrases: [CGRect]) {
+        self.words = words
+        self.phrases = phrases
+        label()
+        showStatus(words.isEmpty ? "Nothing found" : nil)
+    }
+
+    /// Selecting text needs a label on every word; everything else reads better with fewer.
+    private func label() {
+        let boxes = tool == .selectText ? words : phrases
+        view.typed = ""
+        view.centred = mode == .grid
         view.hints = zip(makeLabels(boxes.count, letters: Settings.letters), boxes).map { Hint(label: $0, box: $1) }
-        showStatus(boxes.isEmpty ? "Nothing found" : nil)
     }
 
     private func showStatus(_ note: String? = nil) {
         let range = mode == .accessibility || !wholeScreen ? "Window" : "Screen"
-        let step = tool.needsTwo ? (view.picks.isEmpty ? "pick start" : "pick end") : selection.rawValue
+        let count = view.picks.count
+        let step: String
+        if tool.needsTwo {
+            step = count == 0 ? "Pick the start" : "Start picked, now pick the end"
+        } else {
+            switch selection {
+            case .single: step = ""
+            case .dual: step = "Two labels  ·  \(count) of 2 picked"
+            case .multi: step = "Multi-select  ·  \(count) picked  ·  ↩ to finish  ·  ⌫ to undo"
+            case .path: step = "Path  ·  \(boxesAlong(view.picks, in: view.hints.map(\.box)).count) items  ·  ↩ to finish  ·  ⌫ to undo"
+            }
+        }
+        view.marksPath = selection == .path && !tool.needsTwo
         let line = [note, step, sticky ? "Sticky" : "", mode.rawValue, range]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         view.showTools = Settings.showKeys || showHelp
@@ -179,8 +204,10 @@ final class HintSession {
                 if shift {
                     view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
                 } else if let picked = Tool(rawValue: digit) {
+                    let relabel = (picked == .selectText) != (tool == .selectText) && words != phrases && !view.hints.isEmpty
                     tool = picked
                     view.picks = []
+                    if relabel { label() }
                     showStatus()
                 }
             } else if shift {
@@ -215,9 +242,19 @@ final class HintSession {
         let typed = view.typed + letter
         if let hint = view.hints.first(where: { $0.label == typed }) {
             view.typed = ""
+            if selection == .multi, !tool.needsTwo, let i = view.picks.firstIndex(of: hint.box) {
+                view.picks.remove(at: i) // picking it again takes it back
+                showStatus()
+                return
+            }
             view.picks.append(hint.box)
             let wanted = tool.needsTwo || selection == .dual ? 2 : selection == .single ? 1 : Int.max
-            if view.picks.count >= wanted { act() } else { showStatus() }
+            if view.picks.count >= wanted {
+                act()
+            } else {
+                Ring.show(at: targetPoint(in: hint.box, at: view.fraction))
+                showStatus()
+            }
         } else if view.hints.contains(where: { $0.label.hasPrefix(typed) }) {
             view.typed = typed
         }
@@ -234,10 +271,13 @@ final class HintSession {
         }
         if sticky { view.picks = []; showStatus() } else { stop() }
 
+        func ring(_ point: CGPoint) { DispatchQueue.main.async { Ring.show(at: point) } }
         Mouse.queue.async {
             switch tool {
             case .drag:
-                Mouse.drag(from: targetPoint(in: boxes[0], at: fraction), to: targetPoint(in: boxes[1], at: fraction))
+                let end = targetPoint(in: boxes[1], at: fraction)
+                Mouse.drag(from: targetPoint(in: boxes[0], at: fraction), to: end)
+                ring(end)
             case .selectText:
                 // Grid cells do not outline words, and their edges can be the window's own border.
                 let ends = grid ? (start: targetPoint(in: boxes[0], at: fraction), end: targetPoint(in: boxes[1], at: fraction))
@@ -246,9 +286,12 @@ final class HintSession {
                 Mouse.use(.left, at: ends.start)
                 usleep(100_000)
                 Mouse.drag(from: ends.start, to: ends.end)
+                ring(ends.end)
             default:
                 for box in boxes {
-                    Mouse.use(tool, at: targetPoint(in: box, at: fraction))
+                    let point = targetPoint(in: box, at: fraction)
+                    Mouse.use(tool, at: point)
+                    ring(point)
                     usleep(60_000)
                 }
             }

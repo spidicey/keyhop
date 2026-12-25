@@ -42,3 +42,37 @@ public func nextWindow(from current: CGRect, toward direction: CGVector, in wind
     }
     return windows.indices.filter { distance(windows[$0]) != nil }.min { distance(windows[$0])! < distance(windows[$1])! }
 }
+
+/// Where to draw each label: left of its item, else above, else below, avoiding items and other labels.
+/// When everything is taken, the spot that covers the least.
+public func labelFrames(for boxes: [CGRect], sizes: [CGSize], in bounds: CGRect) -> [CGRect] {
+    let items = boxes.filter { box in !boxes.contains { $0 != box && box.contains($0) } } // no panels
+    var placed: [CGRect] = []
+    for (box, size) in zip(boxes, sizes) {
+        let origins = [
+            CGPoint(x: box.minX - size.width - 2, y: box.midY - size.height / 2),
+            CGPoint(x: box.minX, y: box.minY - size.height - 1),
+            CGPoint(x: box.minX, y: box.maxY + 1),
+            CGPoint(x: box.minX - size.width / 2, y: box.midY - size.height / 2),
+        ]
+        var best = CGRect.zero, leastCovered = CGFloat.infinity
+        for origin in origins {
+            let frame = CGRect(x: max(bounds.minX, min(origin.x, bounds.maxX - size.width)),
+                               y: max(bounds.minY, min(origin.y, bounds.maxY - size.height)),
+                               width: size.width, height: size.height)
+            var covered: CGFloat = 0
+            for other in items where other.intersects(frame) { covered += other.intersection(frame).area }
+            // Two labels on top of each other are worse than a label on an item.
+            for other in placed where other.intersects(frame) { covered += 3 * other.intersection(frame).area }
+            if covered < leastCovered { (best, leastCovered) = (frame, covered) }
+            // Touching the text a little is clearer than sitting between two rows.
+            if covered <= size.width * size.height * 0.15 { break }
+        }
+        placed.append(best)
+    }
+    return placed
+}
+
+private extension CGRect {
+    var area: CGFloat { width * height }
+}

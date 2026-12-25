@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#141414,#f2f2f2);--soft:light-dark(#f1f1ef,#232323);--line:light-dark(#8a8a86,#77777a);--quiet:light-dark(#55554f,#b5b5b0);--go:light-dark(#c42a12,#ff7a5c);--tag:#ffd640}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#141414,#f2f2f2);--soft:light-dark(#f1f1ef,#232323);--line:light-dark(#8a8a86,#77777a);--quiet:light-dark(#55554f,#b5b5b0);--go:light-dark(#c42a12,#ff7a5c);--tag:#ffd640;--label:#c2258c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -16,13 +16,13 @@ p{margin:8px 0;max-width:66ch}
 header{background:var(--tag);color:#141414}
 header .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px;align-items:center}
 kbd{display:inline-block;font:600 14px/1 Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:6px 9px;margin:2px}
-kbd.l{background:var(--tag);color:#141414;border-color:#8f7000}
+kbd.l{background:var(--label);color:#fff;border-color:#7d1259;text-transform:lowercase}
 .mock{background:#fff;color:#141414;border-radius:12px;box-shadow:0 14px 0 #d9ac00;padding:14px 18px 22px;font-weight:600}
 .mock i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#c9c9c4;margin-right:6px}
 .mock div{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:18px}
-.mock span{position:relative;padding:8px 14px 8px 30px;border:1px solid #d08a3c;border-radius:4px}
-.mock b{position:absolute;left:-6px;top:8px;background:var(--tag);border-radius:4px;padding:0 6px;font-size:14px}
-.mock .hit{background:#141414;color:#fff}.mock .hit b{color:#141414}
+.mock span{position:relative;padding:8px 14px 8px 30px;border:1px solid #c9c9c4;border-radius:4px}
+.mock b{position:absolute;left:-6px;top:8px;background:var(--label);color:#fff;border-radius:4px;padding:0 6px;font-size:14px;text-transform:lowercase}
+.mock .hit{background:#141414;color:#fff}
 .steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;font-weight:600}
 .steps kbd{background:#fff;color:#141414;border-color:#141414}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}.bar h2{margin:0}
@@ -52,13 +52,13 @@ dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;
 <li><kbd>Ctrl</kbd> <kbd>Enter</kbd> shows a label on everything</li>
 <li>Type the letters on the thing you want</li>
 <li>Keyhop clicks it for you</li></ol></div>
-<div class="mock" role="img" aria-label="A window whose buttons each carry a yellow letter label. Typing D clicks Send.">
+<div class="mock" role="img" aria-label="A window whose buttons each carry a pink letter label. Typing D clicks Send.">
 <i></i><i></i><i></i>
 <div><span><b>F</b>Inbox</span><span><b>J</b>Drafts</span><span class="hit"><b>D</b>Send</span><span><b>K</b>Archive</span><span><b>S</b>Reply</span></div></div>
 </div></header>
 <main class="band"><div class="in">
 <div class="bar"><h2>Practise</h2><span><span id="count" role="status"></span> &nbsp; <button id="reset">Start over</button></span></div>
-<p>Do each one with Keyhop. It ticks itself off when it works. A yellow key <kbd class="l">A</kbd> means: type whatever label you see on that item. If you get lost, <kbd>Esc</kbd> cancels.</p>
+<p>Do each one with Keyhop. It ticks itself off when it works. A pink key <kbd class="l">A</kbd> means: type whatever label you see on that item. If you get lost, <kbd>Esc</kbd> cancels.</p>
 <div id="lessons"></div></div></main>
 <div class="band ref"><div class="in"><h2>All the keys</h2>
 <p>Press these while the labels are showing. <kbd>/</kbd> brings up the same list on screen.</p><div class="cols" id="keys"></div></div></div>
@@ -75,10 +75,10 @@ const L=[
 ['click','Click a button','Ctrl Enter then @','Enter is the Return key. The label may have one letter or two.','<button id="b1">Click me</button>'],
 ['right','Right-click','Ctrl Enter then 2 @','A number picks the tool before you type the label.','<span class="word" id="b2">Right-click here</span>'],
 ['double','Double-click','Ctrl Enter then 3 @','Double-clicking a word selects it.','<span class="word" id="b3">Keyboard</span>'],
-['text','Select text','Ctrl Enter then 6 @ @2','First the label on “Quick”, then the label on “jump”.','<span class="word" id="b4">Quick foxes jump over dogs</span>'],
+['text','Select text','Ctrl Enter then 6 @ @2','After you press 6, every word gets its own label. Type the one on “Quick”, then the one on “jump”.','<span class="word" id="b4">Quick foxes jump over dogs</span>'],
 ['drag','Drag','Ctrl Enter then 5 @ @2','First the label on Parcel, then the label on Doorstep.','<div id="track"><div id="box">Parcel</div><div id="home">Doorstep</div></div>'],
 ['scroll','Scroll one part of a page','Ctrl Enter then 7 @ then Ctrl Enter then Space','Scrolling happens where the pointer is. 7 moves the pointer into the list without clicking. Then Space scrolls down.','<div id="list" tabindex="0" aria-label="Practice list"></div>'],
-['many','Click several things at once','Ctrl Enter then Ctrl M then @ @2 @3 Enter','Pick all three boxes. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
+['many','Click several things at once','Ctrl Enter then Ctrl M then @ @2 @3 Enter','Pick all three boxes. Each label you pick turns white. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
 ['aim','Click the edge, not the middle','Ctrl Enter then → @','The right arrow aims at the right-hand edge. Fill the bar to the end.','<div id="gauge" role="img" aria-label="Practice bar"><div></div></div>']];
 $('lessons').innerHTML=L.map(([id,t,keys,tip,pad])=>`<section class="t" id="t-${id}"><div><h3>${t}</h3><div class="how">${k(keys)}</div><p>${tip}</p><p class="ok" role="status"></p></div><div class="pad">${pad}</div></section>`).join('');
 $('list').innerHTML=['Tea','Coffee','Rice','Noodles','Basil','Limes','Chillies','Fish sauce','Sugar','Salt','Pepper','You reached the end'].map(x=>`<p>${x}</p>`).join('');

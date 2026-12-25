@@ -46,3 +46,23 @@ public func gridBoxes(in area: CGRect, spacing: CGFloat) -> [CGRect] {
         }
     }
 }
+
+/// Joins words that sit close together on a line, so a sentence gets one label instead of many.
+public func groupWords(_ boxes: [CGRect]) -> [CGRect] {
+    var groups: [CGRect] = [], others: [CGRect] = []
+    for box in boxes.sorted(by: { $0.minX < $1.minX }) {
+        // Tall boxes are pictures; boxes around other boxes are buttons and panels.
+        if box.height > 32 || boxes.contains(where: { $0 != box && box.contains($0) }) {
+            others.append(box)
+        } else if let i = groups.firstIndex(where: { group in
+            let shared = min(group.maxY, box.maxY) - max(group.minY, box.minY)
+            let gap = box.minX - group.maxX
+            return shared >= min(group.height, box.height) / 2 && gap <= min(6, max(group.height, box.height) / 2)
+        }) {
+            groups[i] = groups[i].union(box)
+        } else {
+            groups.append(box)
+        }
+    }
+    return groups + others
+}
