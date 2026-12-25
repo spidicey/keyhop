@@ -1,80 +1,138 @@
+<div align="center">
+<img src="docs/images/icon.png" width="112" alt="Keyhop icon: a yellow key with the letter K">
+
 # Keyhop
 
-Click anything on your Mac from the keyboard. Inspired by [Neverclick](https://www.neverclick.com/) (Windows only, closed source); shares no code with it.
+**Click, drag, select and scroll on your Mac without touching the mouse.**
 
-## Install
+[Download](../../releases/latest) · [Quick start](#quick-start) · [All the keys](#all-the-keys) · [Build it](#build-it-yourself)
+</div>
 
-Run `./build.sh`, open `Keyhop.dmg` and drag Keyhop to Applications. Open it and allow it under System Settings > Privacy & Security, in both **Accessibility** and **Screen Recording**, then quit and reopen it.
+![A mail window where every item has a small lettered label beside it, with a bar of numbered tools below](docs/images/labels.png)
 
-Keyhop turns on "Start Keyhop when you log in" the first time it runs from Applications. Change that and the shortcut, labels and defaults in **Settings…** from the menu bar icon, or by opening Keyhop again while it is running.
+Press a shortcut and everything you can click gets a label. Type the label, and the pointer goes there.
 
-After a rebuild macOS may ask for both permissions again. Set `SIGN_ID` to a code signing identity to avoid that. The package is not notarized, so other Macs will block it until the user allows it.
+## Quick start
 
-## Learn it
+1. Download `Keyhop.dmg` from the [latest release](../../releases/latest), open it and drag Keyhop to Applications.
+2. Open Keyhop and allow it under **System Settings > Privacy & Security**, in both **Accessibility** and **Screen Recording**. Then quit and reopen it.
+3. Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> and type a label. The pointer moves there.
+4. Press <kbd>Enter</kbd> to click, or <kbd>Enter</kbd> twice to double-click.
 
-Open `tutorial/index.html` in a browser for nine short exercises that tick themselves off.
+To click straight away, press <kbd>1</kbd> before the label. Press <kbd>/</kbd> at any time to see all the keys.
 
-## Keys
+> Keyhop needs macOS 14 or later on Apple silicon. It is not notarized, so macOS blocks it the first time on a new Mac. Allow it under **Privacy & Security**.
 
-Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then type a label. Without a number, Keyhop moves the pointer there; choose a different starting tool in Settings. The tools and their numbers show in an empty part of the screen, and shrink to a small pill when there is no room. Press `/` for all the keys.
+**Want to practise?** Download this repository and open `tutorial/index.html` in a browser for nine short exercises that tick themselves off.
 
-| Tool | |
+## What it can do
+
+### Pick several things, then act on them
+
+Press <kbd>Ctrl</kbd> + <kbd>M</kbd> and type the labels you want. Then click them all, copy their text with <kbd>Cmd</kbd> + <kbd>C</kbd>, or cut it with <kbd>Cmd</kbd> + <kbd>X</kbd>.
+
+![Three items in a list are highlighted, and the bar offers click, right click, double-click, copy text and cut text](docs/images/multi-select.png)
+
+### Label chunks or single words
+
+Words that sit close together share one label, which keeps the screen calm. Press <kbd>'</kbd> to label every word, for example to reach a link inside a sentence.
+
+| Chunks | Words |
 |---|---|
-| `1` `2` `3` `4` | Left click, right click, double-click, middle click |
-| `5` | Drag: type the start label, then the end label |
-| `6` | Select text from one label to another |
-| `7` | Move the pointer without clicking |
-| `8` | Command-click, for example to add files to a selection |
+| ![One label per line of text](docs/images/chunks.png) | ![One label per word](docs/images/words.png) |
 
-| Picking | |
-|---|---|
-| `Ctrl+D` | Click two labels |
-| `Ctrl+M` | Pick several items, then choose what to do with them |
-| `Ctrl+P` | Pick everything along a path, then choose what to do |
-| `Ctrl+S` | Keep the labels up after each click |
-| Arrow keys | Aim at an edge of the item |
-| `Shift+1` to `Shift+9` | Aim part-way across it; `Shift+0` returns to the centre |
-| `Backspace`, `Esc` | Undo, cancel |
+### Reveal crowded labels
 
-**With several items picked** (`Ctrl+M` or `Ctrl+P`):
+When labels cover each other or your text, press <kbd>`</kbd> to see them one part at a time. Nothing in a part hides anything else in it.
+
+<img src="docs/images/reveal.png" width="420" alt="Only some words have labels, each outlined and fully readable">
+
+### Aim exactly
+
+After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Shift</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
+
+### Make it yours
+
+Open **Settings…** from the menu bar icon to change the shortcut, the starting tool, the label size and letters, and whether Keyhop starts when you log in. In this picture the shortcut has been changed to <kbd>Cmd</kbd> + <kbd>Enter</kbd>.
+
+<img src="docs/images/settings.png" width="360" alt="The Keyhop Settings window">
+
+## All the keys
+
+Use these while the labels are showing.
+
+### Tools
+
+Press a number, then type a label.
 
 | Key | Does |
 |---|---|
-| `Enter` | Click them all |
-| `2`, `3`, `4`, `8` | Right-click, double-click, middle-click or Command-click them |
-| `Cmd+C` | Copy their text, one item per line |
-| `Cmd+X` | Cut their text, where the app allows editing |
-| `'` or `6` | Label single words instead of chunks, or back |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Left click, right click, double-click, middle click |
+| <kbd>5</kbd> | Drag: type the start label, then the end label |
+| <kbd>6</kbd> | Select text from one label to another |
+| <kbd>7</kbd> | Move the pointer. This is where Keyhop starts; Settings can change it |
+| <kbd>8</kbd> | Command-click, for example to add files to a selection |
+
+### At the pointer
+
+| Key | Does |
+|---|---|
+| <kbd>Enter</kbd> | Click where the pointer is |
+| <kbd>Enter</kbd> <kbd>Enter</kbd> | Double-click there |
+| <kbd>←</kbd> <kbd>→</kbd> | Start or end of the item |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Top or bottom of the item |
+| <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label |
+| <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> | Part-way across; <kbd>Shift</kbd> + <kbd>0</kbd> is the centre |
+
+After the pointer has moved to a label, any key that isn't listed here or a tool number closes Keyhop and goes to the app.
+
+### Several items
+
+| Key | Does |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>D</kbd> | Click two labels |
+| <kbd>Ctrl</kbd> + <kbd>M</kbd> | Pick several items |
+| <kbd>Ctrl</kbd> + <kbd>P</kbd> | Pick everything along a path |
+| <kbd>Enter</kbd>, <kbd>2</kbd>, <kbd>3</kbd>, <kbd>4</kbd>, <kbd>8</kbd> | Click, right-click, double-click, middle-click or Command-click the picks |
+| <kbd>Cmd</kbd> + <kbd>C</kbd> | Copy their text, one item per line |
+| <kbd>Cmd</kbd> + <kbd>X</kbd> | Cut their text, where the app allows editing |
+| <kbd>Ctrl</kbd> + <kbd>S</kbd> | Keep the labels up after each click |
 
 Copying uses the app's own text where it can. Otherwise Keyhop reads the text from the screen and says so.
 
-Picked labels turn white, and a ring shows where each click lands. Words that sit close together share one label. Press `'` to give every word its own label, for example to reach a link inside a sentence, and again to go back. Settings has a choice for which one to start with.
-
-**After Move pointer (`7`)** the pointer sits on the item and you can adjust it before clicking:
+### Getting around
 
 | Key | Does |
 |---|---|
-| `Enter` | Left click there; `1`-`4` and `8` use that click instead |
-| `Enter` twice | Double-click there |
-| Left, right arrow | Jump to the start or end |
-| `Shift` + left, right arrow | Go through a sentence word by word |
-| `Shift+1` to `Shift+9` | Part-way across |
-| Any other key | Closes Keyhop and goes to the app |
+| <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Scroll down, up |
+| <kbd>Tab</kbd> | Label the front window or the whole screen |
+| <kbd>'</kbd> | Chunks or single words |
+| <kbd>`</kbd> | Reveal crowded labels, one part at a time |
+| <kbd>[</kbd> | Use the controls the app reports |
+| <kbd>;</kbd> | Even grid, for empty areas |
+| <kbd>Shift</kbd> + <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Window above, left, below, right |
+| <kbd>Shift</kbd> + <kbd>Q</kbd> <kbd>E</kbd> | Cycle through overlapping windows |
+| <kbd>Shift</kbd> + <kbd>Z</kbd> | Window behind this one |
+| <kbd>Backspace</kbd>, <kbd>Esc</kbd> | Undo, cancel |
 
-To click where the pointer already is, press the shortcut and then `Enter`, or `Enter` twice to double-click.
+## Privacy
 
-| Moving around | |
-|---|---|
-| `Space`, `Shift+Space` | Scroll down, up |
-| `Shift+W/A/S/D` | Window above, left, below, right |
-| `Shift+Q`, `Shift+E` | Cycle through overlapping windows |
-| `Shift+Z` | Window behind this one |
-| `'` | Label every word, or chunks of words |
-| `` ` `` | Show crowded labels one part at a time, so none hides another or your text |
-| `Tab` | Front window or whole screen |
-| `[` | Accessibility mode: controls reported by the app |
-| `;` | Grid mode: evenly spaced labels |
+Everything runs on your Mac. Keyhop makes no network requests and saves no screenshots. It needs Screen Recording to find what is on screen, and Accessibility to read your keys while labels are showing and to click for you.
 
-Not included: changing the keys used while labels are up, and moving windows between displays or desktops.
+## Build it yourself
 
-Everything runs on your Mac. Keyhop makes no network requests and saves no screenshots.
+You need Xcode. This makes `Keyhop.app` and `Keyhop.dmg`:
+
+```bash
+./build.sh
+```
+
+macOS may ask for both permissions again after each build. Set `SIGN_ID` to a code signing identity to avoid that. Run the tests with `swift test`.
+
+## Not included yet
+
+Changing the keys used while labels are up, and moving windows between displays or desktops.
+
+## Thanks
+
+Inspired by [Neverclick](https://www.neverclick.com/) for Windows. Keyhop is a separate app and shares no code with it.
