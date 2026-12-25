@@ -50,9 +50,9 @@ dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;
 <div><h1>Use your Mac without the mouse</h1>
 <ol class="steps">
 <li><kbd>Ctrl</kbd> <kbd>Enter</kbd> shows a label on everything</li>
-<li>Type the letters on the thing you want</li>
-<li>Keyhop clicks it for you</li></ol></div>
-<div class="mock" role="img" aria-label="A window whose buttons each carry a pink letter label. Typing D clicks Send.">
+<li><kbd>1</kbd> chooses a left click</li>
+<li>Type the letters on the thing you want</li></ol></div>
+<div class="mock" role="img" aria-label="A window whose buttons each carry a pink letter label. Pressing 1 and typing D clicks Send.">
 <i></i><i></i><i></i>
 <div><span><b>F</b>Inbox</span><span><b>J</b>Drafts</span><span class="hit"><b>D</b>Send</span><span><b>K</b>Archive</span><span><b>S</b>Reply</span></div></div>
 </div></header>
@@ -72,14 +72,14 @@ dl{margin:14px 0 0}dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;
 const $=i=>document.getElementById(i);
 const k=s=>s.split(' ').map(x=>x==='then'?' then ':x==='@'?'<kbd class="l">A</kbd>':x==='@2'?'<kbd class="l">B</kbd>':x==='@3'?'<kbd class="l">C</kbd>':`<kbd>${x}</kbd>`).join('');
 const L=[
-['click','Click a button','Ctrl Enter then @','Enter is the Return key. The label may have one letter or two.','<button id="b1">Click me</button>'],
+['click','Click a button','Ctrl Enter then 1 @','Enter is the Return key. Without the 1, Keyhop only moves the pointer. The label may have one letter or two.','<button id="b1">Click me</button>'],
 ['right','Right-click','Ctrl Enter then 2 @','A number picks the tool before you type the label.','<span class="word" id="b2">Right-click here</span>'],
 ['double','Double-click','Ctrl Enter then 3 @','Double-clicking a word selects it.','<span class="word" id="b3">Keyboard</span>'],
 ['text','Select text','Ctrl Enter then 6 @ @2','After you press 6, every word gets its own label. Type the one on “Quick”, then the one on “jump”.','<span class="word" id="b4">Quick foxes jump over dogs</span>'],
 ['drag','Drag','Ctrl Enter then 5 @ @2','First the label on Parcel, then the label on Doorstep.','<div id="track"><div id="box">Parcel</div><div id="home">Doorstep</div></div>'],
 ['scroll','Scroll one part of a page','Ctrl Enter then 7 @ then Ctrl Enter then Space','Scrolling happens where the pointer is. 7 moves the pointer into the list without clicking. Then Space scrolls down.','<div id="list" tabindex="0" aria-label="Practice list"></div>'],
-['many','Click several things at once','Ctrl Enter then Ctrl M then @ @2 @3 Enter','Pick all three boxes. Each label you pick turns white. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
-['aim','Click the edge, not the middle','Ctrl Enter then → @','The right arrow aims at the right-hand edge. Fill the bar to the end.','<div id="gauge" role="img" aria-label="Practice bar"><div></div></div>']];
+['many','Click several things at once','Ctrl Enter then 1 Ctrl M then @ @2 @3 Enter','Pick all three boxes. Each label you pick turns white. Enter clicks them together.','<div>'+['Milk','Bread','Eggs'].map(x=>`<label><input type="checkbox" id="c${x}">${x}</label>`).join(' ')+'</div>'],
+['aim','Click the edge, not the middle','Ctrl Enter then 1 → @','The right arrow aims at the right-hand edge. Fill the bar to the end.','<div id="gauge" role="img" aria-label="Practice bar"><div></div></div>']];
 $('lessons').innerHTML=L.map(([id,t,keys,tip,pad])=>`<section class="t" id="t-${id}"><div><h3>${t}</h3><div class="how">${k(keys)}</div><p>${tip}</p><p class="ok" role="status"></p></div><div class="pad">${pad}</div></section>`).join('');
 $('list').innerHTML=['Tea','Coffee','Rice','Noodles','Basil','Limes','Chillies','Fish sauce','Sugar','Salt','Pepper','You reached the end'].map(x=>`<p>${x}</p>`).join('');
 let done=[];try{done=JSON.parse(localStorage.getItem('keyhop-done'))||[]}catch{}
@@ -100,7 +100,7 @@ $('list').onscroll=e=>{if(e.target.scrollTop>40)ok('scroll')};
 const boxes=[...document.querySelectorAll('#t-many input')];for(const b of boxes)b.onchange=()=>{if(boxes.every(x=>x.checked))ok('many')};
 $('gauge').onclick=e=>{const r=$('gauge').getBoundingClientRect(),f=(e.clientX-r.left)/r.width;$('gauge').firstChild.style.width=f*100+'%';if(f>.95)ok('aim')};
 $('reset').onclick=()=>{done=[];box.style.transform='';$('list').scrollTop=0;for(const b of boxes)b.checked=false;$('gauge').firstChild.style.width=0;getSelection().removeAllRanges();show()};
-const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer only'],['8','⌘-click']],
+const K={'Tools':[['1','Left click'],['2','Right click'],['3','Double-click'],['4','Middle click'],['5','Drag, from one label to another'],['6','Select text, from one label to another'],['7','Move the pointer only (where Keyhop starts)'],['8','⌘-click']],
 'Picking':[['Ctrl D','Use the tool on two labels'],['Ctrl M','Many labels, Enter to finish'],['Ctrl P','Every label along a path, Enter to finish'],['Ctrl S','Keep labels up after each click'],['← ↑ ↓ →','Aim at an edge'],['Shift 1–9','Aim part-way across'],['Shift 0','Aim at the centre again'],['⌫','Undo a letter or a pick'],['Esc','Cancel']],
 'Getting around':[['Space','Scroll down'],['Shift Space','Scroll up'],['Shift W','Window above'],['Shift A','Window to the left'],['Shift S','Window below'],['Shift D','Window to the right'],['Shift Q','Previous overlapping window'],['Shift E','Next overlapping window'],['Shift Z','Window behind this one'],['Tab','Front window or whole screen'],['[','Controls the app reports'],[';','Even grid']]};
 $('keys').innerHTML=Object.entries(K).map(([h,r])=>`<div><h3>${h}</h3><dl>${r.map(([a,b])=>`<div><dt>${k(a)}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('');

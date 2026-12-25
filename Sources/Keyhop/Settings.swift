@@ -43,12 +43,13 @@ enum Settings {
     private static let store = UserDefaults.standard
 
     static func registerDefaults() {
-        store.register(defaults: ["labelSize": 11.0, "letters": defaultLetters, "showKeys": true])
+        store.register(defaults: ["labelSize": 11.0, "letters": defaultLetters, "showKeys": true, "tool": Tool.move.rawValue])
     }
 
     static var labelSize: CGFloat { store.double(forKey: "labelSize") }
     static var letters: String { cleanLetters(store.string(forKey: "letters") ?? "") }
     static var showKeys: Bool { store.bool(forKey: "showKeys") }
+    static var tool: Tool { Tool(rawValue: store.integer(forKey: "tool")) ?? .move }
     static var wholeScreen: Bool { store.bool(forKey: "wholeScreen") }
     static var mode: HintSession.Mode { HintSession.Mode(rawValue: store.string(forKey: "mode") ?? "") ?? .vision }
 

@@ -35,7 +35,7 @@ final class HintSession {
         }
         mode = Settings.mode
         wholeScreen = Settings.wholeScreen || target.window == nil
-        tool = .left
+        tool = Settings.tool
         selection = .single
         sticky = false
         showHelp = false

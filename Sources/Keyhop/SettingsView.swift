@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("labelSize") private var labelSize = 11.0
     @AppStorage("letters") private var letters = defaultLetters
     @AppStorage("showKeys") private var showKeys = true
+    @AppStorage("tool") private var tool = Tool.move.rawValue
     @AppStorage("wholeScreen") private var wholeScreen = false
     @AppStorage("mode") private var mode = HintSession.Mode.vision.rawValue
     @State private var hotkey = Settings.hotkey
@@ -33,6 +34,9 @@ struct SettingsView: View {
                 if !hotkeyNote.isEmpty { Text(hotkeyNote).foregroundStyle(.secondary) }
             }
             Section("When labels appear") {
+                Picker("Start with", selection: $tool) {
+                    ForEach(Tool.allCases, id: \.rawValue) { Text("\($0.rawValue)  \($0.name)").tag($0.rawValue) }
+                }
                 Picker("Cover", selection: $wholeScreen) {
                     Text("Front window").tag(false)
                     Text("Whole screen").tag(true)
@@ -60,7 +64,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 640)
+        .frame(width: 460, height: 680)
         .onReceive(tick) { _ in
             canControl = AXIsProcessTrusted()
             canSee = CGPreflightScreenCaptureAccess()
