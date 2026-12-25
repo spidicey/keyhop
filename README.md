@@ -54,6 +54,10 @@ When labels cover each other or your text, press <kbd>`</kbd> to see them one pa
 
 Press <kbd>6</kbd> and type the label of the first word. Then stretch the highlight with <kbd>Shift</kbd> and the arrow keys, or type the label of the last word. When it covers what you want, press <kbd>Cmd</kbd> + <kbd>C</kbd> to copy it. Nothing in the app changes until then.
 
+### Choose a panel and keep scrolling
+
+Press <kbd>9</kbd> and every panel gets one big letter. Type it, then scroll with <kbd>↓</kbd> <kbd>↑</kbd> for as long as you like. Hold a key to keep going, press <kbd>Tab</kbd> for the next panel, or <kbd>Enter</kbd> to get the labels back.
+
 ### Aim exactly
 
 After the pointer lands, <kbd>←</kbd> and <kbd>→</kbd> jump to the start or end of the item, <kbd>Option</kbd> with an arrow goes word by word, and <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> goes part-way across. Then press <kbd>Enter</kbd> to click.
@@ -81,6 +85,7 @@ Press a number, then type a label.
 | <kbd>6</kbd> | Select text: type the label of the first word, then stretch |
 | <kbd>7</kbd> | Move the pointer. This is where Keyhop starts; Settings can change it |
 | <kbd>8</kbd> | Command-click, for example to add files to a selection |
+| <kbd>9</kbd> | Scroll: type the letter of a panel. With only one panel it starts right away |
 
 ### At the pointer
 
@@ -120,6 +125,19 @@ Any other key closes Keyhop and goes to the app.
 
 This works for text you can see. The highlight is Keyhop's best guess, so in tables and columns the app may select something slightly different.
 
+### Scrolling a panel
+
+| Key | Does |
+|---|---|
+| <kbd>↓</kbd> <kbd>↑</kbd> | A little; hold to keep going |
+| <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Most of a page down, up |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd> + <kbd>Tab</kbd> | Next, previous panel |
+| <kbd>9</kbd> | Choose another panel |
+| <kbd>Enter</kbd> | Back to the labels |
+| <kbd>Esc</kbd> | Done |
+
+Keyhop finds panels by the lines and colour changes between them. Panels with nothing visible between them count as one, a small box inside a page may be missed, and some panels with a letter cannot scroll. To choose between windows, press <kbd>Tab</kbd> for the whole screen first.
+
 ### Several items
 
 | Key | Does |
@@ -138,7 +156,7 @@ Copying uses the app's own text where it can. Otherwise Keyhop reads the text fr
 
 | Key | Does |
 |---|---|
-| <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Scroll down, up |
+| <kbd>Space</kbd>, <kbd>Shift</kbd> + <kbd>Space</kbd> | Scroll once and show the labels again. <kbd>9</kbd> keeps scrolling one panel |
 | <kbd>Tab</kbd> | Label the front window or the whole screen |
 | <kbd>'</kbd> | Chunks or single words |
 | <kbd>`</kbd> | Reveal crowded labels, one part at a time |

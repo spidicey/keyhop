@@ -30,6 +30,10 @@ final class HintSession {
     /// The text being picked: one end stays, keys and labels move the other. Nothing in the app changes until an action.
     private var stretch: (fixed: CGRect, end: CGRect)?
     private var scrolling = false
+    /// Not empty while choosing a panel to scroll or scrolling one. `panel` is the chosen one.
+    private var panels: [CGRect] = [], panel: Int?
+    /// How the panel looked when it last stood still, to notice when it does not move.
+    private var panelImage: CGImage?
     /// Just clicked with Enter: a second Enter within this many seconds makes it a double-click.
     private var awaitsSecondEnter = false
     private static let secondEnterTime = 0.4
@@ -79,6 +83,7 @@ final class HintSession {
     /// Takes everything off the screen but keeps listening for keys.
     private func hide() {
         scan += 1
+        leavePanels()
         view.hints = []
         view.picks = []
         view.bar = nil
@@ -102,6 +107,7 @@ final class HintSession {
         let area = area
         scan += 1
         let current = scan
+        leavePanels()
         view.hints = []
         view.typed = ""
 
@@ -116,17 +122,14 @@ final class HintSession {
                 DispatchQueue.main.async { if current == self.scan { self.show(boxes, boxes) } }
             }
         case .vision:
-            guard CGPreflightScreenCaptureAccess() else {
-                CGRequestScreenCaptureAccess()
-                showMessage("Keyhop needs Screen Recording permission, then a restart.   [ accessibility   ; grid   Esc cancel")
-                return
-            }
+            guard canReadScreen() else { return }
             if view.bar != nil { showStatus() } // at first, wait for the labels to know where the bar fits
+            let windows = openWindows().map { $0.frame.offsetBy(dx: -area.minX, dy: -area.minY) }
             Task.detached(priority: .userInitiated) {
                 let result: Result<(words: [CGRect], phrases: [CGRect]), Error>
                 do {
                     let image = try await capture(area, on: target.display)
-                    let found = detectBoxes(in: image, size: area.size).map { $0.offsetBy(dx: area.minX, dy: area.minY) }
+                    let found = detectBoxes(in: image, size: area.size, windows: windows).map { $0.offsetBy(dx: area.minX, dy: area.minY) }
                     result = .success((mergeBoxes(joinPunctuation(found)), mergeBoxes(groupWords(found))))
                 } catch { result = .failure(error) }
                 await MainActor.run {
@@ -138,6 +141,13 @@ final class HintSession {
                 }
             }
         }
+    }
+
+    private func canReadScreen() -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        CGRequestScreenCaptureAccess()
+        showMessage("Keyhop needs Screen Recording permission, then a restart.   [ accessibility   ; grid   Esc cancel")
+        return false
     }
 
     private func show(_ words: [CGRect], _ phrases: [CGRect]) {
@@ -206,7 +216,7 @@ final class HintSession {
         if pickingSeveral {
             bar.tools = Self.actions.map { ($0.0, $0.1, false) }
         } else if showsTools {
-            bar.tools = Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) }
+            bar.tools = Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) } + [("9", "Scroll", false)]
         }
         bar.status = line([note, part.map { $0 + "  ·  ` for the next" }, step, sticky ? "Sticky" : "",
                            mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range])
@@ -242,7 +252,7 @@ final class HintSession {
     After Move pointer:  ⌥← ⌥→  word by word     ↩ or 1–4, 8  click there     5  drag from there
     Select text:  6 and the first word, or ⇧← ⇧→ ⇧↑ ⇧↓ after Move pointer;  then arrows or a label for the last word
     ⌘C  copy     ⌘X  cut     ⌘V  paste there     ⇧⌘V  replace with the clipboard     ⌫  delete
-    Space  scroll down     ⇧Space  scroll up
+    Space  scroll down     ⇧Space  scroll up     9  choose a panel and keep scrolling it
     ⇧W ⇧A ⇧S ⇧D  window above, left, below, right
     ⇧Q ⇧E  cycle overlapping windows     ⇧Z  window behind
     '  words or chunks     `  show crowded labels one part at a time
@@ -256,7 +266,7 @@ final class HintSession {
     private func handle(_ event: CGEvent) -> Bool {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         // Holding Space keeps scrolling, one glide after another.
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space || scrolling { return true }
+        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space || scrolling || !panels.isEmpty && panel == nil { return true }
         if awaitsSecondEnter {
             let isEnter = key == kVK_Return || key == kVK_ANSI_KeypadEnter
             let isPlain = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
@@ -268,7 +278,7 @@ final class HintSession {
             return true
         }
         if Settings.hotkey.matches(event) { // otherwise a ⌘ or ⌥ shortcut would close the labels and reopen them
-            let wantsLabels = landed != nil
+            let wantsLabels = landed != nil || !panels.isEmpty
             stop()
             if wantsLabels { start() }
             return true
@@ -301,6 +311,7 @@ final class HintSession {
         let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
         if landed != nil { return fineTune(key, shift: shift, control: control) }
         let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
+        if !panels.isEmpty { return panelKey(key, letter: letter, shift: shift) }
         if stretch != nil { return stretchKey(key, letter: letter, control: control) }
 
         switch key {
@@ -330,6 +341,8 @@ final class HintSession {
             if let digit = Self.digits.firstIndex(of: key) {
                 if shift {
                     view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
+                } else if digit == 9 {
+                    choosePanel()
                 } else if let picked = Tool(rawValue: digit), pickingSeveral {
                     if picked == .selectText {
                         toggleWords()
@@ -385,6 +398,8 @@ final class HintSession {
             if let digit, shift {
                 view.fraction = CGPoint(x: digit == 0 ? 0.5 : CGFloat(digit) / 10, y: 0.5)
                 movePointer()
+            } else if digit == 9, !control {
+                choosePanel()
             } else if let digit, !control, let picked = Tool(rawValue: digit) {
                 if picked == .selectText {
                     startStretch(view.picks[0])
@@ -599,6 +614,142 @@ final class HintSession {
             Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area)
             DispatchQueue.main.async { self.scrolling = false }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if current == self.scan { self.refresh() } }
+        }
+    }
+
+    // MARK: Scrolling a chosen panel
+
+    private func leavePanels() {
+        panels = []
+        panel = nil
+        panelImage = nil
+        view.outline = nil
+        view.big = false
+    }
+
+    private func choosePanel() {
+        guard let target, canReadScreen() else { return }
+        let area = area
+        let frames = wholeScreen ? openWindows().map(\.frame) : [target.window?.frame ?? area]
+        scan += 1
+        let current = scan
+        leavePanels()
+        landed = nil
+        view.picks = []
+        view.hints = []
+        view.typed = ""
+        Task.detached(priority: .userInitiated) {
+            let found: [CGRect]
+            do {
+                let image = try await capture(area, on: target.display)
+                found = KeyhopCore.panels(in: image, size: area.size, windows: frames.map { $0.offsetBy(dx: -area.minX, dy: -area.minY) })
+                    .map { $0.offsetBy(dx: area.minX, dy: area.minY) }
+            } catch {
+                await MainActor.run { if current == self.scan { self.showMessage("Could not read the screen: \(error.localizedDescription)") } }
+                return
+            }
+            await MainActor.run {
+                guard current == self.scan else { return }
+                self.panels = found.isEmpty ? [area] : found
+                if self.panels.count == 1 { return self.startScrolling(0) }
+                self.view.big = true
+                self.view.centred = true
+                self.view.hints = zip(makeLabels(self.panels.count, letters: Settings.letters), self.panels).map { Hint(label: $0, box: $1) }
+                self.view.bar = OverlayView.Bar(status: "Type the letter of the panel to scroll  ·  ↩  back to labels  ·  Esc  cancel",
+                                                short: "pick a panel")
+            }
+        }
+    }
+
+    private func startScrolling(_ index: Int) {
+        panel = index
+        panelImage = nil
+        view.hints = []
+        view.typed = ""
+        view.big = false
+        view.outline = panels[index]
+        showScrolling()
+        let point = CGPoint(x: panels[index].midX, y: panels[index].midY)
+        Mouse.queue.async { Mouse.use(.move, at: point) }
+        Ring.show(at: point)
+        checkMoved()
+    }
+
+    private func showScrolling(_ note: String? = nil) {
+        let parts = [note, "↓ ↑  scroll, hold to keep going", "Space ⇧Space  a page", panels.count > 1 ? "Tab  next panel" : nil,
+                     panels.count > 1 ? "9  choose again" : nil, "↩  labels", "Esc  done"]
+        view.bar = OverlayView.Bar(status: parts.compactMap { $0 }.joined(separator: "  ·  "), short: note ?? "↓ ↑ Space  scroll  ·  Esc  done")
+    }
+
+    /// Keys while choosing or scrolling a panel.
+    private func panelKey(_ key: Int, letter: String, shift: Bool) -> Bool {
+        switch key {
+        case kVK_Escape: stop()
+        case kVK_Return, kVK_ANSI_KeypadEnter: refresh()
+        case kVK_ANSI_9: choosePanel()
+        case kVK_Tab:
+            let count = panels.count
+            startScrolling(panel.map { ($0 + (shift ? count - 1 : 1)) % count } ?? 0)
+        case kVK_DownArrow, kVK_UpArrow: if panel != nil { glide(key) }
+        case kVK_Space: if panel != nil { page(up: shift) }
+        case kVK_LeftArrow, kVK_RightArrow: break
+        case kVK_Delete where panel == nil: if !view.typed.isEmpty { view.typed.removeLast() }
+        default:
+            // Like after moving the pointer, any other key is for the app.
+            guard panel == nil else { stop(); return false }
+            guard !letter.isEmpty, view.hints.contains(where: { $0.label.hasPrefix(view.typed + letter) }) else { return true }
+            view.typed += letter
+            if let i = view.hints.firstIndex(where: { $0.label == view.typed }) { startScrolling(i) }
+        }
+        return true
+    }
+
+    private func page(up: Bool) {
+        guard let panel, !scrolling else { return }
+        let area = panels[panel]
+        move { Mouse.scroll(area.height * (up ? 0.85 : -0.85), in: area) }
+    }
+
+    /// A short, even glide that goes on for as long as the key is down.
+    private func glide(_ key: Int) {
+        guard let panel, !scrolling else { return }
+        let area = panels[panel], step = key == kVK_UpArrow ? 7 : -7
+        move(while: { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(key)) }) {
+            Mouse.scroll(steps: Array(repeating: step, count: 12), in: area)
+        }
+    }
+
+    private func move(while isHeld: @escaping () -> Bool = { false }, _ glide: @escaping () -> Void) {
+        scan += 1
+        let current = scan
+        scrolling = true
+        func next() {
+            Mouse.queue.async {
+                glide()
+                DispatchQueue.main.async {
+                    if current == self.scan, isHeld() { return next() }
+                    self.scrolling = false
+                    if current == self.scan { self.checkMoved() }
+                }
+            }
+        }
+        next()
+    }
+
+    /// Compares the panel with how it was, once it stands still.
+    private func checkMoved() {
+        guard let panel, let display = target?.display else { return }
+        let area = panels[panel], before = panelImage, current = scan
+        panelImage = nil // until the new picture is in, there is nothing to compare with
+        Task.detached(priority: .userInitiated) {
+            try? await Task.sleep(for: .milliseconds(600)) // the page may still bounce back from its end
+            guard let image = try? await capture(area, on: display) else { return }
+            let stuck = before.map { looksSame($0, image) } ?? false
+            await MainActor.run {
+                guard current == self.scan, self.panel == panel else { return }
+                self.panelImage = image
+                self.showScrolling(stuck ? "Nothing moved: this is the end, or it does not scroll" : nil)
+            }
         }
     }
 

@@ -98,11 +98,15 @@ enum Mouse {
 
     /// Glides for about a third of a second, so the eye can follow the page.
     static func scroll(_ pixels: CGFloat, in area: CGRect) {
+        scroll(steps: scrollSteps(total: Int(pixels), count: 40), in: area)
+    }
+
+    static func scroll(steps: [Int], in area: CGRect) {
         if let pointer = CGEvent(source: nil)?.location, !area.contains(pointer) {
             post(.mouseMoved, CGPoint(x: area.midX, y: area.midY))
             usleep(20_000)
         }
-        for step in scrollSteps(total: Int(pixels), count: 40) {
+        for step in steps {
             let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(step), wheel2: 0, wheel3: 0)
             event?.flags = []
             event?.post(tap: .cghidEventTap)

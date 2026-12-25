@@ -14,6 +14,10 @@ final class OverlayView: NSView {
     private(set) var partCount = 1
     /// Puts labels in the middle of their box, for the grid.
     var centred = false
+    /// Big letters and an outline, for choosing between panels.
+    var big = false
+    /// The panel being scrolled. Outline only, so it stays readable.
+    var outline: CGRect? { didSet { placeBar() } }
     var typed = "" { didSet { needsDisplay = true } }
     /// Nil hides it.
     var bar: Bar? {
@@ -57,7 +61,7 @@ final class OverlayView: NSView {
 
     private func labelText(_ label: String, _ colour: NSColor) -> NSMutableAttributedString {
         NSMutableAttributedString(string: label, attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: Settings.labelSize, weight: .bold), .foregroundColor: colour,
+            .font: NSFont.monospacedSystemFont(ofSize: big ? 44 : Settings.labelSize, weight: .bold), .foregroundColor: colour,
         ])
     }
 
@@ -91,6 +95,12 @@ final class OverlayView: NSView {
             shape.lineWidth = 1.5
             shape.stroke()
         }
+        if let outline {
+            Self.accent.setStroke()
+            let shape = NSBezierPath(roundedRect: local(outline).insetBy(dx: 2, dy: 2), xRadius: 6, yRadius: 6)
+            shape.lineWidth = 3
+            shape.stroke()
+        }
         for tag in tags {
             let isChosen = chosen.contains(tag.hint.box)
             let isInLayer = tag.layer == part
@@ -98,9 +108,9 @@ final class OverlayView: NSView {
             guard isChosen || tag.hint.label.hasPrefix(typed) && (part == nil || isInLayer || !typed.isEmpty) else { continue }
             let frame = isInLayer ? tag.layerFrame : tag.frame
             let box = local(tag.hint.box)
-            if !typed.isEmpty || isInLayer, !isChosen {
+            if !typed.isEmpty || isInLayer || big, !isChosen {
                 tag.colour.setStroke()
-                let outline = NSBezierPath(roundedRect: box.insetBy(dx: -1.5, dy: -1.5), xRadius: 3, yRadius: 3)
+                let outline = NSBezierPath(roundedRect: box.insetBy(dx: big ? 3 : -1.5, dy: big ? 3 : -1.5), xRadius: 3, yRadius: 3)
                 outline.lineWidth = 2
                 outline.stroke()
             }
@@ -149,7 +159,7 @@ final class OverlayView: NSView {
         guard let bar else { return placedBar = nil }
         // Panels and pictures are too big to stay clear of; their label is enough.
         let items = centred ? [] : tags.map { local($0.hint.box) }.filter { $0.height <= 60 }
-        let obstacles = tags.flatMap { [$0.frame, $0.layerFrame] } + items + (tags.isEmpty ? picks.map(local) : [])
+        let obstacles = tags.flatMap { [$0.frame, $0.layerFrame] } + items + (tags.isEmpty ? (picks + [outline].compactMap { $0 }).map(local) : [])
         let near = CGPoint(x: bounds.midX, y: bounds.maxY - 90)
 
         var layouts = bar.mustBeFull ? [.wide] : BarLayout.allCases
