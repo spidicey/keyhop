@@ -54,4 +54,29 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(targetPoint(in: b, at: CGPoint(x: 1, y: 0)), CGPoint(x: 107, y: 13))
         for x in [0.0, 1.0] { XCTAssertTrue(b.contains(targetPoint(in: b, at: CGPoint(x: x, y: x)))) }
     }
+
+    func testFreeSpotAvoidsEverythingAndStaysNearAndOnScreen() {
+        let bounds = CGRect(x: 0, y: 0, width: 800, height: 600), near = CGPoint(x: 400, y: 540)
+        let size = CGSize(width: 200, height: 40)
+        let open = freeSpot(for: size, avoiding: [], in: bounds, near: near)
+        XCTAssertTrue(open.isFree)
+        XCTAssertEqual(open.frame.midX, near.x, accuracy: 8)
+        XCTAssertEqual(open.frame.midY, near.y, accuracy: 8)
+
+        // The bottom half is full, so the nearest place is just above it.
+        let full = (0..<10).map { CGRect(x: CGFloat($0) * 80, y: 300, width: 70, height: 300) }
+        let above = freeSpot(for: size, avoiding: full, in: bounds, near: near)
+        XCTAssertTrue(above.isFree)
+        XCTAssertFalse(full.contains { $0.intersects(above.frame) })
+        XCTAssertTrue(bounds.contains(above.frame))
+        XCTAssertGreaterThan(above.frame.maxY, 270)
+        XCTAssertEqual(above.frame.size, size)
+
+        // Everything is taken except a gap that is too small: take the least bad place and say so.
+        let taken = [CGRect(x: 0, y: 0, width: 800, height: 290), CGRect(x: 0, y: 310, width: 800, height: 290)]
+        let worst = freeSpot(for: size, avoiding: taken, in: bounds, near: near)
+        XCTAssertFalse(worst.isFree)
+        XCTAssertTrue(worst.frame.intersects(CGRect(x: 0, y: 290, width: 800, height: 20)), "uses the gap")
+        XCTAssertFalse(freeSpot(for: CGSize(width: 900, height: 40), avoiding: [], in: bounds, near: near).isFree, "too big")
+    }
 }

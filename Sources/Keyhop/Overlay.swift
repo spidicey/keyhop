@@ -8,19 +8,17 @@ struct Hint {
 
 /// Draws the labels. Never takes focus or mouse clicks.
 final class OverlayView: NSView {
-    var hints: [Hint] = [] { didSet { placeTags() } }
+    var hints: [Hint] = [] { didSet { placeTags(); placeBar() } }
     /// Show only this layer of crowded labels, so nothing in it is hidden. Nil shows them all.
     var part: Int? { didSet { needsDisplay = true } }
     private(set) var partCount = 1
     /// Puts labels in the middle of their box, for the grid.
     var centred = false
     var typed = "" { didSet { needsDisplay = true } }
-    var tool = Tool.left { didSet { needsDisplay = true } }
-    var showTools = true
-    /// Shown in place of the tools while picking several items: what can be done with them.
-    var actions: [(key: String, name: String)] = []
-    var status = "" { didSet { needsDisplay = true } }
-    var picks: [CGRect] = [] { didSet { needsDisplay = true } }
+    /// Nil hides it.
+    var bar: Bar? { didSet { placeBar() } }
+    private var placedBar: (layout: BarLayout, frame: CGRect)?
+    var picks: [CGRect] = [] { didSet { placeBar() } }
     /// Path mode: also mark everything between the picks.
     var marksPath = false { didSet { needsDisplay = true } }
     var fraction = OverlayView.centre { didSet { needsDisplay = true } }
@@ -119,23 +117,52 @@ final class OverlayView: NSView {
             }
             text.draw(at: CGPoint(x: frame.minX + Self.padding, y: frame.minY + 1))
         }
-        guard !status.isEmpty else { return }
-        let text = toolBar()
-        let size = text.size()
-        let bottom = CGRect(x: (bounds.width - size.width) / 2 - 10, y: bounds.height - 50 - size.height,
-                            width: size.width + 20, height: size.height + 10)
-        var top = bottom
-        top.origin.y = 40
-        // Go wherever fewer labels would be hidden.
-        func hidden(_ frame: CGRect) -> Int {
-            tags.filter { $0.frame.intersects(frame) }.count
-        }
-        drawTag(text, at: (hidden(top) < hidden(bottom) ? top : bottom).origin, padding: 10,
-                fill: NSColor.black.withAlphaComponent(0.88))
+        guard let bar, let placed = placedBar else { return }
+        NSColor.black.withAlphaComponent(0.88).setFill()
+        NSBezierPath(roundedRect: placed.frame, xRadius: 6, yRadius: 6).fill()
+        text(for: bar, as: placed.layout).draw(at: CGPoint(x: placed.frame.minX + 10, y: placed.frame.minY + 5))
     }
 
-    /// Every tool with its number, the chosen one highlighted, above the status line.
-    private func toolBar() -> NSAttributedString {
+    // MARK: The bar
+
+    /// The help shown with the labels. It takes the first layout that fits without covering anything.
+    struct Bar {
+        /// The tools, or while picking several items, what can be done with them.
+        var tools: [(key: String, name: String, isOn: Bool)] = []
+        var status = ""
+        var tips = ""
+        /// For the small layouts, when there is no room for the rest.
+        var short = ""
+        /// Show everything, even over labels: the full key list, and error messages.
+        var mustBeFull = false
+    }
+
+    private enum BarLayout: CaseIterable { case wide, tall, pill }
+
+    private func placeBar() {
+        needsDisplay = true
+        guard let bar else { return placedBar = nil }
+        // Panels and pictures are too big to stay clear of; their label is enough.
+        let items = centred ? [] : tags.map { local($0.hint.box) }.filter { $0.height <= 60 }
+        let obstacles = tags.flatMap { [$0.frame, $0.layerFrame] } + items + (tags.isEmpty ? picks.map(local) : [])
+        let near = CGPoint(x: bounds.midX, y: bounds.maxY - 90)
+
+        var layouts = bar.mustBeFull ? [.wide] : BarLayout.allCases
+        // Between scans there is nothing to avoid yet, so stay put instead of jumping back and forth.
+        if obstacles.isEmpty, let placedBar, layouts.contains(placedBar.layout) { layouts = [placedBar.layout] }
+        for layout in layouts {
+            let text = text(for: bar, as: layout).size()
+            let size = CGSize(width: ceil(text.width) + 20, height: ceil(text.height) + 10)
+            if let placedBar, placedBar.layout == layout {
+                let same = CGRect(origin: placedBar.frame.origin, size: size)
+                if bounds.contains(same), !obstacles.contains(where: { $0.intersects(same) }) { return self.placedBar = (layout, same) }
+            }
+            let spot = freeSpot(for: size, avoiding: obstacles, in: bounds.insetBy(dx: 8, dy: 8), near: near)
+            if spot.isFree || layout == layouts.last { return placedBar = (layout, spot.frame) }
+        }
+    }
+
+    private func text(for bar: Bar, as layout: BarLayout) -> NSAttributedString {
         let pink = NSColor(srgbRed: 1, green: 0.55, blue: 0.82, alpha: 1)
         let text = NSMutableAttributedString()
         func add(_ string: String, _ colour: NSColor, _ weight: NSFont.Weight, on background: NSColor = .clear) {
@@ -143,34 +170,25 @@ final class OverlayView: NSView {
                 .font: NSFont.systemFont(ofSize: 13, weight: weight), .foregroundColor: colour, .backgroundColor: background,
             ]))
         }
-        for action in actions {
-            add(" \(action.key)", pink, .bold)
-            add(" \(action.name)    ", .white, .regular)
-        }
-        for item in Tool.allCases where showTools && actions.isEmpty {
-            if item == tool {
-                add(" \(item.rawValue) \(item.name) ", .white, .bold, on: Self.accent)
+        for tool in bar.tools where layout != .pill || tool.isOn {
+            if tool.isOn {
+                add(" \(tool.key) \(tool.name) ", .white, .bold, on: Self.accent)
             } else {
-                add(" \(item.rawValue)", pink, .bold)
-                add(" \(item.name) ", .white, .regular)
+                add(" \(tool.key)", pink, .bold)
+                add(" \(tool.name) ", .white, .regular)
             }
-            add("  ", .white, .regular)
+            add(layout == .tall ? "\n" : "  ", .white, .regular)
         }
-        add((showTools || !actions.isEmpty ? "\n" : "") + status, .white, .medium)
+        switch layout {
+        case .wide:
+            add([bar.tools.isEmpty ? "" : "\n", bar.status, bar.tips.isEmpty ? "" : "\n" + bar.tips].joined(), .white, .medium)
+        case .tall, .pill:
+            add(bar.short, .white, .medium)
+        }
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 5
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
-    }
-
-    private func drawTag(_ text: NSAttributedString, at point: CGPoint, padding: CGFloat, fill: NSColor) {
-        let size = text.size()
-        var frame = CGRect(x: point.x, y: point.y, width: size.width + padding * 2, height: size.height + padding)
-        frame.origin.x = min(max(0, frame.minX), max(0, bounds.width - frame.width))
-        frame.origin.y = min(max(0, frame.minY), max(0, bounds.height - frame.height))
-        fill.setFill()
-        NSBezierPath(roundedRect: frame, xRadius: 4, yRadius: 4).fill()
-        text.draw(at: CGPoint(x: frame.minX + padding, y: frame.minY + padding / 2))
     }
 }
 

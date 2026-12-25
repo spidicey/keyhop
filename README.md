@@ -16,7 +16,7 @@ Open `tutorial/index.html` in a browser for nine short exercises that tick thems
 
 ## Keys
 
-Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then type a label. Without a number, Keyhop moves the pointer there; choose a different starting tool in Settings. The tools and their numbers stay on screen while the labels are up; press `/` for the rest of the keys.
+Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>, press a number to choose a tool, then type a label. Without a number, Keyhop moves the pointer there; choose a different starting tool in Settings. The tools and their numbers show in an empty part of the screen, and shrink to a small pill when there is no room. Press `/` for all the keys.
 
 | Tool | |
 |---|---|

@@ -15,7 +15,7 @@ final class HintSession {
     private var target: Target?
     private var mode = Mode.vision
     private var wholeScreen = false
-    private var tool = Tool.left { didSet { view.tool = tool } }
+    private var tool = Tool.left
     private var selection = Selection.single
     private var sticky = false
     private var everyWord = false // label single words instead of chunks
@@ -68,6 +68,7 @@ final class HintSession {
         tapSource = nil
         view.hints = []
         view.picks = []
+        view.bar = nil
         landed = nil
         window.orderOut(nil)
     }
@@ -103,10 +104,10 @@ final class HintSession {
         case .vision:
             guard CGPreflightScreenCaptureAccess() else {
                 CGRequestScreenCaptureAccess()
-                view.status = "Keyhop needs Screen Recording permission, then a restart.   [ accessibility   ; grid   Esc cancel"
+                showMessage("Keyhop needs Screen Recording permission, then a restart.   [ accessibility   ; grid   Esc cancel")
                 return
             }
-            showStatus()
+            if view.bar != nil { showStatus() } // at first, wait for the labels to know where the bar fits
             Task.detached(priority: .userInitiated) {
                 let result: Result<(words: [CGRect], phrases: [CGRect]), Error>
                 do {
@@ -118,7 +119,7 @@ final class HintSession {
                     guard current == self.scan else { return }
                     switch result {
                     case .success(let found): self.show(found.words, found.phrases)
-                    case .failure(let error): self.view.status = "Could not read the screen: \(error.localizedDescription)"
+                    case .failure(let error): self.showMessage("Could not read the screen: \(error.localizedDescription)")
                     }
                 }
             }
@@ -156,39 +157,62 @@ final class HintSession {
         showStatus()
     }
 
+    private func showMessage(_ message: String) {
+        view.bar = OverlayView.Bar(status: message, mustBeFull: true)
+    }
+
     private func showStatus(_ note: String? = nil) {
         let range = mode == .accessibility || !wholeScreen ? "Window" : "Screen"
         let count = view.picks.count
-        let step: String
+        var step = "", short = "" // the same thing, for the full bar and for the small one
         if tool.needsTwo {
             step = count == 0 ? "Pick the start" : "Start picked, now pick the end"
+            short = count == 0 ? "pick the start" : "pick the end"
         } else {
             switch selection {
-            case .single: step = ""
-            case .dual: step = "Two labels  ·  \(count) of 2 picked"
-            case .multi: step = "Multi-select  ·  " + (count == 0 ? "type labels to pick items" : "\(count) picked, now choose what to do")
+            case .single: break
+            case .dual:
+                step = "Two labels  ·  \(count) of 2 picked"
+                short = "\(count) of 2 picked"
+            case .multi:
+                step = "Multi-select  ·  " + (count == 0 ? "type labels to pick items" : "\(count) picked, now choose what to do")
+                short = count == 0 ? "pick items" : "\(count) picked  ·  ↩ click"
             case .path:
                 let items = boxesAlong(view.picks, in: view.hints.map(\.box)).count
                 step = "Path  ·  " + (count < 2 ? "pick where it starts and ends" : "\(items) items, now choose what to do")
+                short = count < 2 ? "pick start and end" : "\(items) items  ·  ↩ click"
             }
         }
         view.marksPath = selection == .path && !tool.needsTwo
-        let part = view.part.map { "Part \($0 + 1) of \(view.partCount)  ·  ` for the next" }
-        let line = [note, part, step, sticky ? "Sticky" : "", mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        view.actions = pickingSeveral ? Self.actions : []
-        view.showTools = Settings.showKeys || showHelp
-        view.status = line + (showHelp ? "\n" + Self.help : pickingSeveral ? "\n" + Self.pickingTips : Settings.showKeys ? "\n" + Self.tips : "")
+        func line(_ parts: [String?]) -> String { parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ") }
+        let part = view.part.map { "Part \($0 + 1) of \(view.partCount)" }
+        let showsTools = Settings.showKeys || showHelp
+
+        var bar = OverlayView.Bar()
+        if pickingSeveral {
+            bar.tools = Self.actions.map { ($0.0, $0.1, false) }
+        } else if showsTools {
+            bar.tools = Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) }
+        }
+        bar.status = line([note, part.map { $0 + "  ·  ` for the next" }, step, sticky ? "Sticky" : "",
+                           mode == .vision ? (usesWords ? "Words" : "Chunks") : mode.rawValue, range])
+        bar.tips = showHelp ? Self.help : pickingSeveral ? Self.pickingTips : showsTools ? Self.tips : ""
+        bar.short = line([note, part, short, "/ keys"])
+        bar.mustBeFull = showHelp
+        view.bar = bar
+    }
+
+    /// After the pointer moved to a label.
+    private func showLanded() {
+        view.bar = OverlayView.Bar(tools: Tool.allCases.map { ("\($0.rawValue)", $0.name, $0 == tool) }, status: Self.landedStatus,
+                                   tips: "Any other key closes Keyhop", short: "↩ click  ·  ← → start or end")
     }
 
     private static let tips = "↩  click at pointer     '  words or chunks     `  reveal hidden     ⌃M  pick several     Space  scroll     Tab  screen     /  all keys"
     private static let actions = [("↩", "Click"), ("2", "Right click"), ("3", "Double-click"), ("8", "⌘ click"),
                                   ("⌘C", "Copy text"), ("⌘X", "Cut text")]
     private static let pickingTips = "'  words or chunks     `  reveal hidden     ⌫  undo last pick     Same label again  unpick     Esc  cancel"
-    private static let landedTips = """
-    ↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across
-    Any other key closes Keyhop
-    """
+    private static let landedStatus = "↩  click here     ← →  start or end     ⇧← ⇧→  word by word     ⇧1–9  part-way across"
 
     private static let help = """
 
@@ -245,7 +269,8 @@ final class HintSession {
         case kVK_ANSI_Semicolon: mode = mode == .grid ? .vision : .grid; refresh()
         case kVK_ANSI_Quote: toggleWords()
         case kVK_ANSI_Grave: revealNext()
-        case kVK_ANSI_Slash: showHelp.toggle(); showStatus()
+        case _ where key == kVK_ANSI_Slash || letter == "/": // also the number pad's slash
+            showHelp.toggle(); showStatus()
         case kVK_Space: scroll(up: shift)
         case kVK_LeftArrow: view.fraction = CGPoint(x: 0, y: 0.5)
         case kVK_RightArrow: view.fraction = CGPoint(x: 1, y: 0.5)
@@ -398,7 +423,7 @@ final class HintSession {
         if tool == .move, selection == .single, !sticky {
             landed = view.picks[0]
             view.hints = []
-            view.status = Self.landedTips
+            showLanded()
             movePointer()
             return
         }

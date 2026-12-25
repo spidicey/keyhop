@@ -107,6 +107,47 @@ public func labelLayers(for boxes: [CGRect], sizes: [CGSize], in bounds: CGRect)
     return result
 }
 
+/// The place for a box of `size` that covers none of `obstacles`, as close to `near` as possible.
+/// If there is none, the place that covers the least, with `isFree` false.
+public func freeSpot(for size: CGSize, avoiding obstacles: [CGRect], in bounds: CGRect,
+                     near: CGPoint) -> (frame: CGRect, isFree: Bool) {
+    // Count taken cells in a coarse grid with running totals, so each place is checked in one step.
+    let cell: CGFloat = 8
+    let columns = Int(bounds.width / cell), rows = Int(bounds.height / cell)
+    let wide = Int((size.width / cell).rounded(.up)), high = Int((size.height / cell).rounded(.up))
+    guard wide <= columns, high <= rows else {
+        let origin = CGPoint(x: max(bounds.minX, bounds.midX - size.width / 2), y: max(bounds.minY, bounds.maxY - size.height))
+        return (CGRect(origin: origin, size: size), false)
+    }
+    var taken = [Bool](repeating: false, count: columns * rows)
+    for box in obstacles {
+        let left = max(0, Int((box.minX - bounds.minX) / cell)), right = min(columns - 1, Int((box.maxX - bounds.minX) / cell))
+        let top = max(0, Int((box.minY - bounds.minY) / cell)), bottom = min(rows - 1, Int((box.maxY - bounds.minY) / cell))
+        guard left <= right, top <= bottom else { continue }
+        for row in top...bottom { for column in left...right { taken[row * columns + column] = true } }
+    }
+    var total = [Int](repeating: 0, count: (columns + 1) * (rows + 1)) // taken cells above and left of each corner
+    for row in 0..<rows {
+        for column in 0..<columns {
+            total[(row + 1) * (columns + 1) + column + 1] = (taken[row * columns + column] ? 1 : 0)
+                + total[row * (columns + 1) + column + 1] + total[(row + 1) * (columns + 1) + column] - total[row * (columns + 1) + column]
+        }
+    }
+    var best = CGRect.zero, leastCovered = Int.max, shortest = CGFloat.infinity
+    for row in 0...(rows - high) {
+        for column in 0...(columns - wide) {
+            let covered = total[(row + high) * (columns + 1) + column + wide] - total[row * (columns + 1) + column + wide]
+                - total[(row + high) * (columns + 1) + column] + total[row * (columns + 1) + column]
+            guard covered <= leastCovered else { continue }
+            let frame = CGRect(x: bounds.minX + CGFloat(column) * cell, y: bounds.minY + CGFloat(row) * cell,
+                               width: size.width, height: size.height)
+            let distance = hypot(frame.midX - near.x, frame.midY - near.y)
+            if covered < leastCovered || distance < shortest { (best, leastCovered, shortest) = (frame, covered, distance) }
+        }
+    }
+    return (best, leastCovered == 0)
+}
+
 /// The word after or before `current` in a phrase, stopping at its ends. Starting from the whole phrase gives its first or last word.
 public func nextWord(from current: CGRect, forward: Bool, in phrase: CGRect, words: [CGRect]) -> CGRect {
     let inside = words.filter { $0 != phrase && phrase.contains($0) }.sorted { $0.minX < $1.minX }
