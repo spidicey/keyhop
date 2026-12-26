@@ -100,7 +100,7 @@ Press a number, then type a label.
 | <kbd>Enter</kbd> <kbd>Enter</kbd> | Double-click there |
 | <kbd>←</kbd> <kbd>→</kbd> | Start or end of the item |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Top or bottom of the item |
-| <kbd>Option</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label |
+| <kbd>Option</kbd> + <kbd>←</kbd> <kbd>→</kbd> | Word by word, after moving to a label; hold to keep going |
 | <kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd> | Part-way across; <kbd>Shift</kbd> + <kbd>0</kbd> is the centre |
 
 After the pointer has moved to a label, you can also act on what it landed on:
@@ -128,7 +128,7 @@ Any other key closes Keyhop and goes to the app.
 | <kbd>Enter</kbd> | Just select it in the app |
 | <kbd>Esc</kbd> | Cancel, with nothing changed |
 
-This works for text you can see. The highlight is Keyhop's best guess, so in tables and columns the app may select something slightly different.
+Hold an arrow to keep going. This works for text you can see. The highlight is Keyhop's best guess, so in tables and columns the app may select something slightly different.
 
 ### Scrolling a panel
 
@@ -140,6 +140,8 @@ This works for text you can see. The highlight is Keyhop's best guess, so in tab
 | <kbd>9</kbd> | Choose another panel |
 | <kbd>Enter</kbd> | Back to the labels |
 | <kbd>Esc</kbd> | Done |
+
+If you hold two keys, the newer one wins, and letting go of it goes back to the other.
 
 Keyhop finds panels by the lines and colour changes between them. Panels with nothing visible between them count as one, a small box inside a page may be missed, and some panels with a letter cannot scroll. To choose between windows, press <kbd>Tab</kbd> for the whole screen first.
 

@@ -12,6 +12,9 @@ final class HintSession {
     private lazy var window = makeOverlayWindow(view: view)
     private var tap: CFMachPort?
     private var tapSource: CFRunLoopSource?
+    /// The key being handled. If it closes Keyhop while held down, its repeats must not reach the app: ⌫ would delete more.
+    private var closingKey: Int?
+    private var isDraining = false
     private var target: Target?
     private var mode = Mode.vision
     private var wholeScreen = false
@@ -29,7 +32,10 @@ final class HintSession {
     private var landed: CGRect?
     /// The text being picked: one end stays, keys and labels move the other. Nothing in the app changes until an action.
     private var stretch: (fixed: CGRect, end: CGRect)?
-    private var scrolling = false
+    /// While scrolling or zooming. The keys that are down, and what each one starts.
+    private var moving = false
+    private var steps = 0 // bumped on every step through text, so an older key's timer is ignored
+    private var held = HeldKeys(), starts: [Int: (Int) -> Void] = [:]
     /// Not empty while choosing a panel to scroll or scrolling one. `panel` is the chosen one.
     private var panels: [CGRect] = [], panel: Int?
     /// How the panel looked when it last stood still, to notice when it does not move.
@@ -40,12 +46,13 @@ final class HintSession {
     private var scan = 0 // bumped on every change, so late results are ignored
 
     func toggle() {
-        let wantsLabels = tap == nil || awaitsSecondEnter
+        let wantsLabels = tap == nil || awaitsSecondEnter || isDraining
         stop()
         if wantsLabels { start() }
     }
 
     private func start() {
+        removeTap() // it may still be draining
         guard AXIsProcessTrusted(), let target = makeTarget(for: frontWindow()), installTap() else {
             requestAccessibility()
             return
@@ -74,6 +81,20 @@ final class HintSession {
     private func stop() {
         hide()
         awaitsSecondEnter = false
+        isDraining = true
+        drain()
+    }
+
+    /// Listens on only to swallow repeats of the key that closed Keyhop, until it is up.
+    private func drain() {
+        guard isDraining else { return }
+        guard let closingKey, CGEventSource.keyState(.hidSystemState, key: CGKeyCode(closingKey)) else { return removeTap() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.drain() }
+    }
+
+    private func removeTap() {
+        isDraining = false
+        closingKey = nil
         if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
         tap = nil
@@ -269,8 +290,8 @@ final class HintSession {
     /// Returns true if the key was for us and must not reach the app underneath.
     private func handle(_ event: CGEvent) -> Bool {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        // Holding Space keeps scrolling, one glide after another.
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, key != kVK_Space || scrolling || !panels.isEmpty && panel == nil { return true }
+        // Keys that go on while held are watched in `move` and `step`. Nothing else may happen twice.
+        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return true }
         if awaitsSecondEnter {
             let isEnter = key == kVK_Return || key == kVK_ANSI_KeypadEnter
             let isPlain = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
@@ -302,10 +323,8 @@ final class HintSession {
             default: break
             }
         }
-        if let landed, event.flags.intersection([.maskCommand, .maskAlternate]) == .maskAlternate, key == kVK_LeftArrow || key == kVK_RightArrow {
-            view.picks = [nextWord(from: view.picks[0], forward: key == kVK_RightArrow, in: landed, words: words)]
-            view.fraction = OverlayView.centre
-            movePointer()
+        if landed != nil, event.flags.intersection([.maskCommand, .maskAlternate]) == .maskAlternate, key == kVK_LeftArrow || key == kVK_RightArrow {
+            hold(key) { self.step($0, while: { CGEventSource.flagsState(.hidSystemState).contains(.maskAlternate) }, self.stepWord) }
             return true
         }
         if !event.flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
@@ -315,7 +334,7 @@ final class HintSession {
         let shift = event.flags.contains(.maskShift), control = event.flags.contains(.maskControl)
         let letter = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
         if stretch == nil, !control, panels.isEmpty || panel != nil, let step = Self.zoomStep(letter) {
-            zoom(key, by: step)
+            hold(key) { self.zoom($0, by: step) }
             return true
         }
         if landed != nil { return fineTune(key, shift: shift, control: control) }
@@ -337,7 +356,7 @@ final class HintSession {
         case kVK_ANSI_Grave: revealNext()
         case _ where key == kVK_ANSI_Slash || letter == "/": // also the number pad's slash
             showHelp.toggle(); showStatus()
-        case kVK_Space: scroll(up: shift)
+        case kVK_Space: hold(shift ? key + Self.shifted : key) { self.scroll($0, up: shift) }
         case kVK_LeftArrow: view.fraction = CGPoint(x: 0, y: 0.5)
         case kVK_RightArrow: view.fraction = CGPoint(x: 1, y: 0.5)
         case kVK_UpArrow: view.fraction = CGPoint(x: 0.5, y: 0)
@@ -452,9 +471,7 @@ final class HintSession {
 
     /// Keys while stretching. Anything else closes Keyhop and goes to the app.
     private func stretchKey(_ key: Int, letter: String, control: Bool) -> Bool {
-        guard let (fixed, end) = stretch else { return false }
-        let words = textWords(words)
-        var next: CGRect?
+        guard let stretch else { return false }
         switch key {
         case kVK_Escape: stop(); return true
         case kVK_Return, kVK_ANSI_KeypadEnter: change(.select); return true
@@ -462,10 +479,7 @@ final class HintSession {
             if view.typed.isEmpty { change(.delete) } else { view.typed.removeLast() }
             return true
         case kVK_ANSI_Grave: revealNext(); showStretch(); return true
-        case kVK_RightArrow: next = wordAfter(end, in: words)
-        case kVK_LeftArrow: next = wordBefore(end, in: words)
-        case kVK_DownArrow: next = wordBelow(end, in: words)
-        case kVK_UpArrow: next = wordAbove(end, in: words)
+        case _ where Self.arrows.contains(key): hold(key) { self.step($0, self.stepStretch) }
         default:
             guard !control, view.hints.contains(where: { $0.label.hasPrefix(view.typed + letter) }), !letter.isEmpty else {
                 // A letter that starts no label is a slip, not something for the app.
@@ -476,13 +490,33 @@ final class HintSession {
             view.typed += letter
             guard let hint = view.hints.first(where: { $0.label == view.typed }) else { return true }
             view.typed = ""
-            next = hint.box
-        }
-        if let next {
-            stretch = (fixed, next)
+            self.stretch = (stretch.fixed, hint.box)
             showStretch()
         }
         return true
+    }
+
+    /// Moves the end of the stretched text one word or line.
+    private func stepStretch(_ key: Int) {
+        guard let (fixed, end) = stretch else { return }
+        let words = textWords(words), next: CGRect?
+        switch key {
+        case kVK_RightArrow: next = wordAfter(end, in: words)
+        case kVK_LeftArrow: next = wordBefore(end, in: words)
+        case kVK_DownArrow: next = wordBelow(end, in: words)
+        default: next = wordAbove(end, in: words)
+        }
+        guard let next else { return }
+        stretch = (fixed, next)
+        showStretch()
+    }
+
+    /// Moves the pointer one word along what it landed on.
+    private func stepWord(_ key: Int) {
+        guard let landed else { return }
+        view.picks = [nextWord(from: view.picks[0], forward: key == kVK_RightArrow, in: landed, words: words)]
+        view.fraction = OverlayView.centre
+        movePointer()
     }
 
     private func movePointer() {
@@ -611,18 +645,16 @@ final class HintSession {
         }
     }
 
-    private func scroll(up: Bool) {
+    private func scroll(_ key: Int, up: Bool) {
         let area = area
         view.picks = []
         view.hints = [] // they are about to be in the wrong place
-        scan += 1
+        move(whileHeld: key, done: { self.refresh(after: 0.15) }) { Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area) }
+    }
+
+    private func refresh(after delay: Double) {
         let current = scan
-        scrolling = true
-        Mouse.queue.async {
-            Mouse.scroll(area.height * (up ? 0.6 : -0.6), in: area)
-            DispatchQueue.main.async { self.scrolling = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if current == self.scan { self.refresh() } }
-        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { if current == self.scan { self.refresh() } }
     }
 
     // MARK: Scrolling a chosen panel
@@ -633,6 +665,7 @@ final class HintSession {
         panelImage = nil
         view.outline = nil
         view.big = false
+        releaseKeys()
     }
 
     private func choosePanel() {
@@ -670,6 +703,8 @@ final class HintSession {
     }
 
     private func startScrolling(_ index: Int) {
+        scan += 1 // stops a glide in the panel before this one
+        releaseKeys()
         panel = index
         panelImage = nil
         view.hints = []
@@ -698,11 +733,11 @@ final class HintSession {
         case kVK_Tab:
             let count = panels.count
             startScrolling(panel.map { ($0 + (shift ? count - 1 : 1)) % count } ?? 0)
-        case kVK_Space: if panel != nil { page(up: shift) }
-        case _ where panel != nil && (key == kVK_DownArrow || letter == "j"): glide(key, by: -7)
-        case _ where panel != nil && (key == kVK_UpArrow || letter == "k"): glide(key, by: 7)
-        case _ where panel != nil && (key == kVK_LeftArrow || letter == "h"): glide(key, by: 7, sideways: true)
-        case _ where panel != nil && (key == kVK_RightArrow || letter == "l"): glide(key, by: -7, sideways: true)
+        case kVK_Space: if panel != nil { hold(shift ? key + Self.shifted : key) { self.page($0, up: shift) } }
+        case _ where panel != nil && (key == kVK_DownArrow || letter == "j"): hold(key) { self.glide($0, by: -7) }
+        case _ where panel != nil && (key == kVK_UpArrow || letter == "k"): hold(key) { self.glide($0, by: 7) }
+        case _ where panel != nil && (key == kVK_LeftArrow || letter == "h"): hold(key) { self.glide($0, by: 7, sideways: true) }
+        case _ where panel != nil && (key == kVK_RightArrow || letter == "l"): hold(key) { self.glide($0, by: -7, sideways: true) }
         case _ where Self.arrows.contains(key): break
         case kVK_Delete where panel == nil: if !view.typed.isEmpty { view.typed.removeLast() }
         default:
@@ -715,34 +750,67 @@ final class HintSession {
         return true
     }
 
-    private func page(up: Bool) {
-        guard let panel, !scrolling else { return }
+    private func page(_ key: Int, up: Bool) {
+        guard let panel else { return }
         let area = panels[panel]
-        move(done: { self.checkMoved(stuck: Self.stuck) }) { Mouse.scroll(area.height * (up ? 0.85 : -0.85), in: area) }
+        move(whileHeld: key, done: { self.checkMoved(stuck: Self.stuck) }) { Mouse.scroll(area.height * (up ? 0.85 : -0.85), in: area) }
     }
 
     /// A short, even glide that goes on for as long as the key is down.
     private func glide(_ key: Int, by step: Int, sideways: Bool = false) {
-        guard let panel, !scrolling else { return }
+        guard let panel else { return }
         let area = panels[panel]
         move(whileHeld: key, done: { self.checkMoved(stuck: Self.stuck) }) { Mouse.scroll(steps: Array(repeating: step, count: 12), sideways: sideways, in: area) }
     }
 
     private static let stuck = "Nothing moved: this is the end, or it does not scroll"
 
-    /// Repeats `glide` until the key is up. `end` always runs, `done` only if nothing else happened meanwhile.
-    private func move(whileHeld key: Int? = nil, end: @escaping () -> Void = {}, done: @escaping () -> Void, _ glide: @escaping () -> Void) {
+    /// Added to a key's number when Shift makes it do something else.
+    private static let shifted = 256
+
+    private func hold(_ key: Int, _ start: @escaping (Int) -> Void) {
+        held.press(key)
+        starts[key] = start
+        if !moving { startHeld() }
+    }
+
+    private func nextHeld() -> Int? { held.next { CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0 % Self.shifted)) } }
+
+    private func startHeld() {
+        if let key = nextHeld() { starts[key]?(key) }
+    }
+
+    private func releaseKeys() {
+        steps += 1
+        held = HeldKeys()
+        starts = [:]
+    }
+
+    /// Does `action` now, and again for as long as the key is down, as fast as the Mac's keyboard settings say.
+    private func step(_ key: Int, isRepeat: Bool = false, while canGoOn: @escaping () -> Bool = { true }, _ action: @escaping (Int) -> Void) {
+        steps += 1 // a newer key does not wait for its turn
+        let current = steps
+        action(key)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isRepeat ? NSEvent.keyRepeatInterval : NSEvent.keyRepeatDelay)) {
+            guard current == self.steps, !self.moving, canGoOn(), let following = self.nextHeld() else { return }
+            if following == key { self.step(key, isRepeat: true, while: canGoOn, action) } else { self.starts[following]?(following) }
+        }
+    }
+
+    /// Repeats `glide` until the key is up or a newer one takes over. `end` always runs, `done` only when everything stopped.
+    private func move(whileHeld key: Int, end: @escaping () -> Void = {}, done: @escaping () -> Void, _ glide: @escaping () -> Void) {
         scan += 1
         let current = scan
-        scrolling = true
+        moving = true
         func next() {
             Mouse.queue.async {
                 glide()
                 DispatchQueue.main.async {
-                    if current == self.scan, let key, CGEventSource.keyState(.hidSystemState, key: CGKeyCode(key)) { return next() }
+                    let isCurrent = current == self.scan, following = self.nextHeld()
+                    if isCurrent, following == key { return next() }
                     Mouse.queue.async(execute: end)
-                    self.scrolling = false
-                    if current == self.scan { done() }
+                    self.moving = false
+                    if let following { self.starts[following]?(following) } else if isCurrent { done() }
                 }
             }
         }
@@ -778,7 +846,7 @@ final class HintSession {
 
     /// Pinches where the pointer is, for as long as the key is down. Works with labels up, after moving to one, and in a panel.
     private func zoom(_ key: Int, by step: Double) {
-        guard !scrolling, let pointer = CGEvent(source: nil)?.location else { return }
+        guard let pointer = CGEvent(source: nil)?.location else { return }
         let area = panel.map { panels[$0] } ?? area
         let point = area.contains(pointer) ? pointer : CGPoint(x: area.midX, y: area.midY)
         let done: () -> Void
@@ -791,10 +859,7 @@ final class HintSession {
         } else {
             view.picks = []
             view.hints = []
-            done = {
-                let current = self.scan
-                DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime) { if current == self.scan { self.refresh() } }
-            }
+            done = { self.refresh(after: Self.settleTime) }
         }
         Mouse.queue.async {
             Mouse.use(.move, at: point)
@@ -871,11 +936,18 @@ final class HintSession {
             let session = Unmanaged<HintSession>.fromOpaque(info!).takeUnretainedValue()
             switch type {
             case .keyDown:
-                return session.handle(event) ? nil : Unmanaged.passUnretained(event)
+                let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
+                if session.isDraining {
+                    let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+                    return isRepeat && key == session.closingKey ? nil : Unmanaged.passUnretained(event)
+                }
+                session.closingKey = key
+                if session.handle(event) { return nil }
+                if session.isDraining { session.removeTap() } // the key is for the app, and so are its repeats
             case .tapDisabledByTimeout, .tapDisabledByUserInput:
                 if let tap = session.tap { CGEvent.tapEnable(tap: tap, enable: true) }
             default:
-                if event.getIntegerValueField(.eventSourceUserData) != Mouse.tag { session.stop() } // the user reached for the mouse
+                if !session.isDraining, event.getIntegerValueField(.eventSourceUserData) != Mouse.tag { session.stop() } // the user reached for the mouse
             }
             return Unmanaged.passUnretained(event)
         }

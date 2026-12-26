@@ -122,4 +122,33 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(item(at: CGPoint(x: 224, y: 15), in: boxes), right) // in the gap between two big letters
         XCTAssertNil(item(at: CGPoint(x: 150, y: 20), in: boxes))
     }
+
+    func testTheNewestHeldKeyWinsAndLettingGoOfOneLeavesTheOther() {
+        var held = HeldKeys(), down: Set<Int> = [1, 2]
+        func next() -> Int? { held.next { down.contains($0) } }
+        XCTAssertNil(next())
+        held.press(1)
+        XCTAssertEqual(next(), 1)
+        held.press(2)
+        XCTAssertEqual(next(), 2)
+        XCTAssertEqual(next(), 2)
+        down = [1] // the second key goes up
+        XCTAssertEqual(next(), 1)
+        held.press(2)
+        down = [2] // the first key goes up
+        XCTAssertEqual(next(), 2)
+        XCTAssertEqual(next(), 2)
+        down = []
+        XCTAssertNil(next())
+        down = [1] // pressed again somewhere else, so not ours
+        XCTAssertNil(next())
+    }
+
+    func testAQuickTapDuringAHoldGetsOneTurn() {
+        var held = HeldKeys()
+        held.press(1)
+        held.press(2) // already up again when asked
+        XCTAssertEqual(held.next { $0 == 1 }, 2)
+        XCTAssertEqual(held.next { $0 == 1 }, 1)
+    }
 }

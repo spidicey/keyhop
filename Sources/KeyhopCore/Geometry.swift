@@ -236,3 +236,26 @@ public func item(at point: CGPoint, in boxes: [CGRect]) -> CGRect? {
     }
     return boxes.filter { distance($0) <= 12 }.min { distance($0) < distance($1) }
 }
+
+/// Keys that repeat something for as long as they are down. The newest one wins.
+public struct HeldKeys {
+    private var keys: [Int] = [], isFresh = false
+
+    public init() {}
+
+    public mutating func press(_ key: Int) {
+        keys.removeAll { $0 == key }
+        keys.append(key)
+        isFresh = true
+    }
+
+    /// The key whose turn it is. A new key gets one turn even if it is up again already.
+    public mutating func next(isDown: (Int) -> Bool) -> Int? {
+        if isFresh {
+            isFresh = false
+            return keys.last
+        }
+        keys.removeAll { !isDown($0) }
+        return keys.last
+    }
+}
